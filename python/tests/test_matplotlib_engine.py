@@ -723,3 +723,28 @@ def test_legend_bbox_still_present_when_moved_off_figure():
     moved = find_node(result.result.scene.root, legend.id).components.geometry.bbox
     assert moved is not None
     assert moved.x < 0.05 or moved.y < 0.05
+
+
+def test_failed_render_restores_curve_and_revision(monkeypatch):
+    fig, ax = plt.subplots()
+    (line,) = ax.plot([0, 1], [1, 2], color="#112233", label="sample")
+    legend = ax.legend()
+    engine = MatplotlibEngine(fig)
+    (series,) = find_by_role(engine.reflect().root, "series")
+    revision = engine.revision()
+
+    def fail_render():
+        raise RuntimeError("render failed")
+
+    with monkeypatch.context() as patch:
+        patch.setattr(engine, "render", fail_render)
+        applied = engine.apply(
+            SetCommand(series.id, "stroke", "color", "#cc3344", revision), "change"
+        )
+
+    assert not applied.ok
+    assert applied.error.code == "apply_failed"
+    assert engine.revision() == revision
+    assert to_hex(line.get_color()) == "#112233"
+    assert to_hex(legend.get_lines()[0].get_color()) == "#112233"
+    assert b"#112233" in engine.export("svg")

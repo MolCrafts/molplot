@@ -93,6 +93,16 @@ def test_command_moves_legend_and_export_changes():
     assert applied["ok"], applied
     after = client.get("/api/export/pdf").content
     assert after != before
+    assert (
+        client.get("/api/export/svg", params={"r": result["revision"]}).status_code
+        == 409
+    )
+    assert (
+        client.get(
+            "/api/export/svg", params={"r": applied["result"]["revision"]}
+        ).status_code
+        == 200
+    )
 
 
 def test_stale_command():
@@ -238,3 +248,22 @@ def test_load_script_does_not_pick_up_leftover_figures(tmp_path):
     figs = load_script(str(script))
     assert len(figs) == 1
     assert figs[0] is not leftover
+
+
+def test_readonly_host_denies_writes_to_native_figure():
+    session = Session(kinetics_figure(), None)
+    client = TestClient(create_app(session, readonly=True))
+    catalog = client.get("/api/figures").json()
+    before = client.get("/api/result").json()
+    assert catalog["readonly"] and before["readonly"]
+    for kind in ("set", "style", "undo", "redo"):
+        response = client.post(
+            "/api/commands",
+            json={"command": {"type": kind, "baseRevision": before["revision"]}},
+        )
+        assert response.json()["error"]["code"] == "not_editable"
+    assert client.get("/api/result").json()["revision"] == before["revision"]
+    assert (
+        client.get("/api/export/svg", params={"r": before["revision"]}).status_code
+        == 200
+    )

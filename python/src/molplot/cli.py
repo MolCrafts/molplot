@@ -27,7 +27,9 @@ def _serve(args: argparse.Namespace) -> None:
 
     scripts = [str(Path(script).resolve(strict=True)) for script in args.scripts]
     url = endpoint(args.host, args.port)
-    reused = append_existing(args.host, args.port, scripts, str(Path.cwd()))
+    reused = append_existing(
+        args.host, args.port, scripts, str(Path.cwd()), readonly=args.readonly
+    )
     if reused is not None:
         print(f"MolPlot  {url}/ (existing workbench)")
         print(
@@ -58,7 +60,7 @@ def _serve(args: argparse.Namespace) -> None:
             finally:
                 forget(path, workspace.instance_id)
 
-        app = create_app(workspace, lifespan=lifespan)
+        app = create_app(workspace, lifespan=lifespan, readonly=args.readonly)
         publish(path, url, workspace.instance_id, workspace.token)
         print(f"MolPlot  {url}/", flush=True)
         print(
@@ -80,19 +82,25 @@ def main(argv: list[str] | None = None) -> None:
     parser = argparse.ArgumentParser(prog="molplot")
     sub = parser.add_subparsers(dest="command", required=True)
     serve = sub.add_parser(
-        "serve", help="Start or reuse a workbench; add figures from Python scripts."
+        "serve",
+        help="Open Python scripts or saved .molplot.json figures in the workbench.",
     )
     serve.add_argument(
         "scripts",
         nargs="*",
-        help="Python files assigning fig / figure / figs or using pyplot",
+        help="Figure scripts or saved .molplot.json documents",
     )
     serve.add_argument("--host", default="127.0.0.1")
     serve.add_argument("--port", type=int, default=8765)
+    serve.add_argument(
+        "--readonly",
+        action="store_true",
+        help="Serve figures for inspection and export, with edits disabled.",
+    )
     serve.add_argument("--no-open", action="store_true")
     serve.set_defaults(func=_serve)
     args = parser.parse_args(argv)
     try:
         args.func(args)
-    except (OSError, RuntimeError) as exc:
+    except (OSError, RuntimeError, ValueError) as exc:
         parser.exit(1, f"molplot: {exc}\n")

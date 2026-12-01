@@ -31,6 +31,9 @@ export default defineConfig({
       // so vega/vega-lite/vega-embed are actually bundled into this artifact
       // (the dynamic import is still code-split into a lazy chunk).
       autoExternal: false,
+      tools: {
+        rspack: { module: { parser: { javascript: { importMeta: false } } } },
+      },
       source: {
         entry: { elements: "./src/element_entry.ts" },
         // A browser bundle: React (the preview header) reads NODE_ENV, and

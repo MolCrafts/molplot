@@ -30,7 +30,7 @@
     "LICENSE"
   ],
   "scripts": {
-    "build": "rslib build",
+    "build": "rslib build && npm run build:embedded -w page",
     "typecheck": "tsc --noEmit",
     "test": "rstest run",
     "test:watch": "rstest watch",

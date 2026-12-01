@@ -8,6 +8,7 @@ import {
 } from "./specs";
 import { type ChartTheme, fontScaleForHost, vegaConfig } from "./theme";
 import type { ThemeMode } from "./types";
+import { materializeData } from "./vega_data";
 
 /**
  * Render a plain Vega-Lite top-level spec. Labels/rules are ordinary VL marks
@@ -26,6 +27,7 @@ export interface RawChartConfig {
 
 export class RawChart extends VegaChart {
   private spec: VegaLiteSpec = {};
+  private loaded?: Promise<VegaLiteSpec>;
   private interactive = true;
   private aspectRatio = 4 / 3;
 
@@ -40,6 +42,9 @@ export class RawChart extends VegaChart {
   }
 
   private applyConfig(config: RawChartConfig): void {
+    if (this.spec !== config.spec) this.loaded = undefined;
+    this.presetName = config.preset;
+    this.setThemeMode(config.theme ?? "auto");
     this.spec = (config.spec ?? {}) as VegaLiteSpec;
     this.interactive = config.interactive ?? true;
     this.aspectRatio = config.aspectRatio ?? 4 / 3;
@@ -57,12 +62,17 @@ export class RawChart extends VegaChart {
     return super.resizeChanged(previous, next);
   }
 
-  protected buildSpec(
+  protected buildSpec(): Promise<VegaLiteSpec> {
+    this.loaded ??= materializeData(this.spec);
+    return this.loaded;
+  }
+
+  protected prepareSpec(
+    spec: VegaLiteSpec,
     theme: ChartTheme,
     sizeHint: { width: number; height: number },
   ): VegaLiteSpec {
     const scale = fontScaleForHost(sizeHint.width, theme.hostFontPx);
-    const spec = { ...(this.spec ?? {}) } as VegaLiteSpec;
     const channels = this.interactive ? continuousChannels(spec) : [];
     const derivedHeight = Math.max(
       1,

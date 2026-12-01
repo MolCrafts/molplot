@@ -1,9 +1,15 @@
 import type {
   ApplyResult,
   Command,
+  EngineId,
+  HistoryCommand,
+  Node,
   RenderResult,
 } from "@molcrafts/molplot/semantic";
-import { downloadUrl } from "@molcrafts/ui-web-components/save-file";
+import {
+  downloadBlob,
+  downloadUrl,
+} from "@molcrafts/ui-web-components/save-file";
 
 export type ExportFormat = "pdf" | "svg" | "png";
 
@@ -82,12 +88,14 @@ export interface StyleState {
 
 export interface StyleCommand {
   type: "style";
+  baseRevision?: number;
   source: string;
   name: string;
   rc?: CustomRc;
 }
 
 export interface FigureItem {
+  thumbnail?: string;
   id: string;
   title: string;
   script: string;
@@ -96,6 +104,7 @@ export interface FigureItem {
 
 export interface FigureCatalog {
   instanceId: string;
+  readonly?: boolean;
   revision: number;
   figures: FigureItem[];
 }
@@ -110,9 +119,77 @@ export interface HostResult extends RenderResult {
   figureId?: string;
   script?: string;
   figureCount?: number;
+  canSave?: boolean;
+  readonly?: boolean;
+  history?: { canUndo: boolean; canRedo: boolean };
+  seriesMarks?: Record<string, string>;
   paths?: Record<string, PathPoint[]>;
   datasets?: Dataset[];
   style?: StyleState;
+}
+
+export interface FigureCommandRequest {
+  requestId: string;
+  figureId: string;
+  command: Command | HistoryCommand | (StyleCommand & { baseRevision: number });
+}
+
+export interface FigureSelection {
+  figureId: string;
+  revision: number;
+  engineId: EngineId;
+  readonly: boolean;
+  path: Pick<Node, "id" | "role" | "label">[];
+  node: Pick<
+    Node,
+    "id" | "role" | "label" | "components" | "editability"
+  > | null;
+}
+
+export interface WorkbenchObserver {
+  getSelection(): FigureSelection | null;
+  apply(request: FigureCommandRequest): Promise<HostApplyResult>;
+}
+
+declare global {
+  interface Window {
+    molplot?: WorkbenchObserver;
+  }
+}
+
+export interface FigureSession {
+  save(revision: number, stem: string): void | Promise<void>;
+  formats: readonly ExportFormat[];
+  read(): Promise<HostResult>;
+  apply(
+    command: Command | StyleCommand | HistoryCommand,
+    requestId: string,
+  ): Promise<HostApplyResult>;
+  download(
+    fmt: ExportFormat,
+    revision: number,
+    stem: string,
+  ): void | Promise<void>;
+}
+
+export function hostedFigure(figureId: string): FigureSession {
+  return {
+    formats: EXPORT_FORMATS,
+    async save(revision, stem) {
+      const query = new URLSearchParams({
+        figure: figureId,
+        r: String(revision),
+      });
+      const response = await fetch(`/api/source?${query}`);
+      if (!response.ok) throw new Error(`Save figure: ${response.status}`);
+      downloadBlob(await response.blob(), `${stem}.molplot.json`);
+    },
+    read: () => fetchResult("result", figureId),
+    apply: (command, requestId) =>
+      postHostCommand(command, requestId, figureId),
+    download: (fmt, revision, stem) =>
+      downloadExport(fmt, revision, stem, figureId),
+  };
 }
 
 export interface HostApplyResult extends Omit<ApplyResult, "result"> {
@@ -154,7 +231,7 @@ export async function fetchResult(
 }
 
 async function postHostCommand(
-  command: Command | StyleCommand,
+  command: Command | StyleCommand | HistoryCommand,
   requestId: string,
   figureId?: string,
 ): Promise<HostApplyResult> {
@@ -171,22 +248,6 @@ async function postHostCommand(
     throw new Error(`commands ${response.status}`);
   }
   return (await response.json()) as HostApplyResult;
-}
-
-export async function postCommand(
-  command: Command,
-  requestId: string,
-  figureId?: string,
-): Promise<HostApplyResult> {
-  return postHostCommand(command, requestId, figureId);
-}
-
-export async function postStyle(
-  command: StyleCommand,
-  requestId: string,
-  figureId?: string,
-): Promise<HostApplyResult> {
-  return postHostCommand(command, requestId, figureId);
 }
 
 export function downloadExport(

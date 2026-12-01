@@ -1,3 +1,8 @@
+import type {
+  FigureMode,
+  VegaFigure,
+  VegaFigureSession,
+} from "./figure_session";
 import { trackRender } from "./report";
 import {
   type VegaLiteSpec,
@@ -25,6 +30,7 @@ interface SceneItem {
 
 /** Minimal shape of the vega-embed result we depend on. */
 export interface EmbedResult {
+  vgSpec?: { marks?: { type: string; name?: string }[] };
   view: {
     data(name: string, values?: unknown[]): unknown;
     /** Incremental insert; does not rebuild the dataset. */
@@ -120,6 +126,10 @@ export abstract class VegaChart {
   private resizeRaf: number | null = null;
   private lastW = 0;
   private lastH = 0;
+  private figure?: VegaFigure;
+  private openingFigure?: Promise<VegaFigure>;
+  private currentSource: VegaLiteSpec = {};
+  private project?: (source: VegaLiteSpec) => VegaLiteSpec;
   private renderInFlight: Promise<void> | null = null;
 
   constructor(
@@ -205,6 +215,49 @@ export abstract class VegaChart {
     return this.mountPromise;
   }
 
+  /** Observe or edit the chart through the same mounted Vega View and data buffers. */
+  async figureSession(
+    mode: FigureMode = "readonly",
+    name = "figure",
+    signal?: AbortSignal,
+  ): Promise<VegaFigureSession> {
+    await this.ready();
+    if (this.disposed) throw new Error("Figure has closed.");
+    this.openingFigure ??= Promise.all([
+      import("./figure_session"),
+      import("./engines/vega/vega_engine"),
+    ]).then(([{ VegaFigure }, { VegaEngine }]) => {
+      if (this.disposed) throw new Error("Figure has closed.");
+      const engine = new VegaEngine(
+        {},
+        {
+          source: () => this.currentSource,
+          snapshot: () => {
+            const datasets = this.datasets();
+            if (!Object.keys(datasets).length) return this.currentSource;
+            return {
+              ...this.currentSource,
+              datasets: {
+                ...(this.currentSource.datasets as object),
+                ...datasets,
+              },
+            };
+          },
+          marks: () => this.result?.vgSpec?.marks ?? [],
+          capture: () => this.exportImage("svg"),
+          draw: async (project) => {
+            if (this.disposed) throw new Error("Figure has closed.");
+            this.project = project;
+            await this.render();
+          },
+        },
+      );
+      this.figure = new VegaFigure(name, engine);
+      return this.figure;
+    });
+    return (await this.openingFigure).observe(mode, signal);
+  }
+
   async resize(): Promise<void> {
     await this.mountPromise;
     if (this.disposed) return;
@@ -214,6 +267,7 @@ export abstract class VegaChart {
   dispose(): void {
     if (this.disposed) return;
     this.disposed = true;
+    this.figure?.close();
     if (
       this.resizeRaf !== null &&
       typeof cancelAnimationFrame !== "undefined"
@@ -235,7 +289,16 @@ export abstract class VegaChart {
   protected abstract buildSpec(
     theme: ChartTheme,
     size: { width: number; height: number },
-  ): VegaLiteSpec;
+  ): VegaLiteSpec | Promise<VegaLiteSpec>;
+
+  /** Raw specs receive the host theme and interactions after author edits are applied. */
+  protected prepareSpec(
+    source: VegaLiteSpec,
+    _theme: ChartTheme,
+    _size: { width: number; height: number },
+  ): VegaLiteSpec {
+    return source;
+  }
 
   /** Current rows per named dataset referenced by the spec. */
   protected abstract datasets(): Record<string, unknown[]>;
@@ -251,7 +314,7 @@ export abstract class VegaChart {
 
   /** Full re-embed. Serialised so a theme/resize fire can't interleave. */
   protected async render(): Promise<void> {
-    if (this.renderInFlight) await this.renderInFlight;
+    while (this.renderInFlight) await this.renderInFlight;
     const run = this.renderImpl();
     // Await the bookkeeping promise, not `run` alone — otherwise
     // `run.finally(...)` is an unhandled rejection when embed throws
@@ -273,7 +336,9 @@ export abstract class VegaChart {
     const { width, height } = this.dims();
     this.lastW = width;
     this.lastH = height;
-    const spec = this.buildSpec(theme, { width, height });
+    const base = await this.buildSpec(theme, { width, height });
+    const source = this.project ? this.project(base) : base;
+    const spec = this.prepareSpec(source, theme, { width, height });
     this.lastSpec = spec;
     this.result?.view.finalize();
     this.result = null;
@@ -303,6 +368,8 @@ export abstract class VegaChart {
     // it, and `view.origin()` is relative to this element.
     this.rendered = this.container;
     this.result = result;
+    this.currentSource = source;
+    this.figure?.invalidate(false);
     this.afterRender(result);
   }
 
@@ -382,6 +449,7 @@ export abstract class VegaChart {
     try {
       this.result.view.insert(name, rows);
       this.result.view.run();
+      this.figure?.invalidate(true);
       return true;
     } catch {
       return false;
@@ -396,12 +464,14 @@ export abstract class VegaChart {
       try {
         this.result.view.data(name, rows);
         this.result.view.resize().run();
+        this.figure?.invalidate(true);
         return;
       } catch {
         /* fall through to a full re-embed */
       }
     }
     await this.render();
+    this.figure?.invalidate(true);
   }
 
   /** Await mount then re-embed — the entry point full mutators call. */
@@ -409,6 +479,7 @@ export abstract class VegaChart {
     await this.mountPromise;
     if (this.disposed) return;
     await this.render();
+    this.figure?.invalidate(true);
   }
 
   /**
@@ -462,6 +533,14 @@ export abstract class VegaChart {
     // Headless doubles are not Elements. A real surface always is.
     if (typeof Element !== "undefined" && !(target instanceof Element)) return;
     this.resizeObserver.observe(target);
+  }
+
+  protected setThemeMode(mode: ThemeMode): void {
+    if (this.themeMode === mode) return;
+    this.themeMode = mode;
+    this.themeObserver?.disconnect();
+    this.themeObserver = null;
+    if (mode === "auto") this.setupThemeObserver();
   }
 
   private setupThemeObserver(): void {

@@ -62,6 +62,9 @@ export function makeFakeVega(): FakeVega {
           if (values !== undefined) state.data[name] = values;
           return view;
         },
+        async toSVG() {
+          return "<svg/>";
+        },
         resize() {
           return { run: () => view };
         },

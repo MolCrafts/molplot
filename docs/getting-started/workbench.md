@@ -63,3 +63,77 @@ For repository browser checks, install Chromium once with
 `npm exec -w page playwright install chromium`, then run `npm run test:e2e`.
 The checks use `python/.venv/bin/python` when available; set `MOLPLOT_PYTHON` to
 use another Python environment with MolPlot installed.
+
+### Open a Vega-Lite figure
+
+Choose **Open Vega-Lite file** in the toolbar and select a JSON spec. Open
+**Elements**, select a line layer, and use **Line colour** to change its stroke.
+The SVG export includes edits to that figure. A colour mapped to a data field
+is read-only in the line controls.
+
+For a browser-only workbench in this repo, run `npm run dev` and open
+`http://localhost:3001/?local`. Local figures live in the current tab.
+
+### Save and reopen an editable figure
+
+Use **Undo** and **Redo** to move through the active figure’s edits. Each
+successful change publishes a revision. Use **Save editable figure** to keep
+working after the tab or host closes.
+
+- A browser figure saves as Vega-Lite JSON. Open that file with **Open Vega-Lite
+  file**. The workbench embeds rows from URL datasets when opening the source,
+  so later edits and the saved figure use the same data.
+- A Python script figure saves as `*.molplot.json`. Open it with
+  `molplot serve example.molplot.json`. The document records the original
+  script, working directory, script digest, figure identity, and edits. Reopening
+  runs the referenced script and restores edits into a new figure. Keep the
+  script and its input files available at the recorded paths. A changed script,
+  a mismatched figure, or an ambiguous edit target produces a conflict before
+  the figure is added to the workspace.
+
+### Share a selection with an agent
+
+The workbench exposes its current observer as `window.molplot`. Read
+`getSelection()` to get the selected figure ID, revision, engine, and object
+path. The selected node includes its properties and their editability. Listen
+for `molplot:selection` on the workbench window to follow selections and new
+versions. Each open workbench window has its own selection.
+
+For example, a host can recolour the line the user selected:
+
+```js
+const observer = window.molplot;
+const selected = observer.getSelection();
+if (selected?.node?.editability.stroke?.color === "editable" && !selected.readonly) {
+  const reply = await observer.apply({
+    figureId: selected.figureId,
+    requestId: crypto.randomUUID(),
+    command: {
+      type: "set", nodeId: selected.node.id, component: "stroke", property: "color",
+      value: "#cc3344", baseRevision: selected.revision,
+    },
+  });
+  if (!reply.ok) console.info(reply.error);
+}
+```
+
+Open a workbench URL with `?mode=readonly` to give that observer selection
+and export access. Start `molplot serve --readonly plot.py` to enforce
+read-only access at the Python host for every client, including direct API calls.
+
+### Edit a chart inside a report
+
+Set `mode="edit"` on a `<molplot-chart>` to show **Edit figure**. The
+workbench opens on the mounted chart. Changes appear in the report, and
+closing and reopening the editor retains its undo history. The default
+mode is read-only. Serve the bundled `workbench/` directory alongside
+`elements.js` and its chunks. Set `editor-src` on the element when serving
+the workbench from a different location.
+
+Hosts can call `await element.figureSession()` in either mode. The handle
+provides `read()`, `subscribe(listener)`, revision-checked `apply(command,
+requestId)`, `save(revision)` and `download(format, revision)`. To use a
+custom editor, handle the cancelable `molplot:edit` event and retain
+`event.detail.session`. For a chart created with the TypeScript chart API,
+call `chart.figureSession("edit")` to edit its live data. Disposing the
+chart closes its handles.

@@ -12,6 +12,7 @@ TraversalStatus = Literal["represented", "consumed", "internal", "unsupported"]
 EngineId = Literal["matplotlib", "vega"]
 ApplyErrorCode = Literal["stale_revision", "unknown_node", "unknown_component", "unknown_property", "not_editable", "invalid_value", "apply_failed", "not_implemented"]
 CommandType = Literal["set"]
+HistoryAction = Literal["undo", "redo"]
 ViewKind = Literal["svg"]
 
 ROLES: tuple[Role, ...] = ("figure", "panel", "axis", "series", "legend", "title", "annotation", "colorbar",)

@@ -4,9 +4,12 @@ import { pluginReact } from "@rsbuild/plugin-react";
 
 const root = import.meta.dirname;
 const pythonDev = process.env.MOLPLOT_PYTHON_DEV === "1";
-const distRoot = pythonDev
-  ? path.join("..", "python", "src", "molplot", "host", "dist")
-  : "dist";
+const embedded = process.env.npm_lifecycle_event === "build:embedded";
+const distRoot = embedded
+  ? path.resolve(root, "../core/dist/workbench")
+  : pythonDev
+    ? path.join("..", "python", "src", "molplot", "host", "dist")
+    : "dist";
 
 export default defineConfig({
   plugins: [pluginReact()],
@@ -20,7 +23,7 @@ export default defineConfig({
     },
   },
   output: {
-    assetPrefix: "/",
+    assetPrefix: embedded ? "./" : "/",
     distPath: {
       root: distRoot,
       js: "js",

@@ -10,9 +10,10 @@ import {
   chartFacts,
   renderDataTable,
 } from "./element_preview";
+import type { VegaFigureSession } from "./figure_session";
 import type { PresetName } from "./preset";
 import { loadPreviewUi } from "./preview_ui";
-import { RawChart } from "./raw_chart";
+import { RawChart, type RawChartConfig } from "./raw_chart";
 import { reportMolplotError } from "./report";
 import type { VegaLiteSpec } from "./specs";
 import type { ThemeMode } from "./types";
@@ -46,8 +47,7 @@ import type { ThemeMode } from "./types";
  * header title; default the spec's `title`), and `mode` (`readonly` |
  * `edit`; absent is `readonly`). The header is the MolCrafts preview header
  * from `@molcrafts/ui` (React, in a shadow root): reset view, zoom, fullscreen, a data
- * table, and PNG / SVG export. A chart has nothing to undo or clear, so both
- * modes show the same actions.
+ * table, and PNG / SVG export. Edit mode opens the shared figure workbench.
  */
 
 export { reportMolplotError } from "./report";
@@ -116,6 +116,10 @@ const ELEMENT_STYLE_ID = "molplot-element-defaults";
  * is measured, and the chart grows on every resize.
  */
 export const ELEMENT_CSS = `
+.molplot-chart__editor { width: min(94vw, 90rem); height: 88vh; padding: 0; border: 0; }
+.molplot-chart__editor[open] { display: flex; flex-direction: column; }
+.molplot-chart__editor > button { align-self: flex-end; margin: .25rem .5rem; }
+.molplot-chart__editor > iframe { border: 0; flex: 1; width: 100%; }
 :where([data-molplot-chart]) {
   display: block;
   box-sizing: border-box;
@@ -254,10 +258,47 @@ export function defineMolplotChart(tag = "molplot-chart"): void {
 
     attributeChangedCallback(name: string): void {
       if (name === "width" || name === "aspect") this.applySizing();
-      // Attributes are also set before the first connect; only react once live.
-      if (this.isConnected && this.chart) {
-        this.teardown();
-        this.mount();
+      if (!this.isConnected || !this.chart) return;
+      if (name === "width") return;
+      if (name === "mode") {
+        this.access.abort();
+        this.access = new AbortController();
+        this.editor?.close();
+        this.remountHeader();
+        return;
+      }
+      if (name === "theme") this.remountHeader();
+      if (name === "label" && this.chart.renderedSpec) {
+        this.refreshFacts(this.chart.renderedSpec);
+        return;
+      }
+      if (name !== "spec" && this.authored) {
+        void this.chart
+          .update(this.chartConfig(this.authored))
+          .catch((cause) => this.fail(cause, "update chart"));
+        return;
+      }
+      this.teardown();
+      this.mount();
+    }
+
+    private remountHeader(): void {
+      const header = this.frame?.querySelector<HTMLElement>(
+        ".molplot-chart__header",
+      );
+      const notice = this.frame?.querySelector<HTMLElement>(
+        ".molplot-chart__notice",
+      );
+      if (header && notice) {
+        this.header?.destroy();
+        this.notice?.destroy();
+        this.header = null;
+        this.notice = null;
+        const next = header.cloneNode(false) as HTMLElement;
+        const message = notice.cloneNode(false) as HTMLElement;
+        header.replaceWith(next);
+        notice.replaceWith(message);
+        void this.mountHeader(next, message);
       }
     }
 
@@ -298,22 +339,14 @@ export function defineMolplotChart(tag = "molplot-chart"): void {
         this.fail(parsed.cause ?? new Error(message), message);
         return;
       }
-      const preset =
-        (this.getAttribute("preset") as PresetName | null) ?? undefined;
-      const theme = parseTheme(this.getAttribute("theme"));
-      const interactive = parseInteractive(this.getAttribute("interactive"));
-      const aspectRatio = parseAspect(this.getAttribute("aspect"));
+      this.authored = parsed.spec;
       this.dataset.state = "loading";
-      this.chart = new RawChart(embed, {
-        spec: parsed.spec,
-        preset,
-        theme,
-        interactive,
-        aspectRatio,
-      });
-      void this.chart.ready().then(
+      this.chart = new RawChart(embed, this.chartConfig(parsed.spec));
+      const chart = this.chart;
+      void chart.ready().then(
         () => {
-          if (!this.chart) return;
+          if (this.chart !== chart) return;
+          if (chart.renderedSpec) this.refreshFacts(chart.renderedSpec);
           this.dataset.state = "ready";
           this.setState({ kind: "ready" });
           this.dispatchEvent(
@@ -321,15 +354,37 @@ export function defineMolplotChart(tag = "molplot-chart"): void {
           );
         },
         (cause: unknown) => {
-          this.fail(cause, "failed to render");
+          if (this.chart === chart) this.fail(cause, "failed to render");
         },
       );
+    }
+
+    private access = new AbortController();
+    private authored?: VegaLiteSpec;
+    private chartConfig(spec: VegaLiteSpec): RawChartConfig {
+      return {
+        spec,
+        preset: (this.getAttribute("preset") as PresetName | null) ?? undefined,
+        theme: parseTheme(this.getAttribute("theme")),
+        interactive: parseInteractive(this.getAttribute("interactive")),
+        aspectRatio: parseAspect(this.getAttribute("aspect")),
+      };
+    }
+    private refreshFacts(spec: VegaLiteSpec): void {
+      this.facts = chartFacts(spec, this.getAttribute("label") ?? undefined);
+      this.header?.update({
+        title: this.facts.title,
+        meta: this.facts.meta,
+        actions: this.actions(),
+      });
+      if (this.showTable) this.toggleTable(true);
     }
 
     private chart: RawChart | null = null;
     private frame: HTMLElement | null = null;
     private tableHost: HTMLElement | null = null;
     private header: MountedPreviewHeader | null = null;
+    private editor: HTMLDialogElement | null = null;
     private exportDialog: HTMLDialogElement | null = null;
     private notice: MountedPreviewNotice | null = null;
     private facts: ChartFacts = {};
@@ -414,6 +469,21 @@ export function defineMolplotChart(tag = "molplot-chart"): void {
             void (next ? this.requestFullscreen() : document.exitFullscreen()),
         });
       }
+      if (this.getAttribute("mode") === "edit") {
+        actions.push({
+          kind: "button",
+          id: "edit",
+          label: "Edit figure",
+          icon: "style",
+          group: "edit",
+          mutates: true,
+          disabled: !ready,
+          run: () =>
+            void this.openEditor().catch((cause) =>
+              this.fail(cause, "open editor"),
+            ),
+        });
+      }
       if (this.facts.table) {
         actions.push({
           kind: "toggle",
@@ -492,6 +562,92 @@ export function defineMolplotChart(tag = "molplot-chart"): void {
       if (show) host.focus();
     }
 
+    private unobserve?: () => void;
+
+    async figureSession(): Promise<VegaFigureSession> {
+      const chart = this.chart;
+      if (!chart) throw new Error("Figure has closed.");
+      const session = await chart.figureSession(
+        this.getAttribute("mode") === "edit" ? "edit" : "readonly",
+        this.facts.title ?? "figure",
+        this.access.signal,
+      );
+      if (chart !== this.chart) throw new Error("Figure has closed.");
+      this.unobserve ??= session.subscribe(() => {
+        if (chart !== this.chart || !chart.renderedSpec) return;
+        this.refreshFacts(chart.renderedSpec);
+      });
+      return session;
+    }
+
+    async openEditor(): Promise<void> {
+      if (this.getAttribute("mode") !== "edit")
+        throw new Error("This figure is read-only.");
+      const chart = this.chart;
+      const session = await this.figureSession();
+      if (!chart || chart !== this.chart || this.editor) return;
+      if (
+        !this.dispatchEvent(
+          new CustomEvent("molplot:edit", {
+            detail: { session },
+            bubbles: true,
+            composed: true,
+            cancelable: true,
+          }),
+        )
+      )
+        return;
+      const custom = this.getAttribute("editor-src");
+      const base = import.meta.url;
+      const url = custom
+        ? new URL(custom, document.baseURI)
+        : new URL("./workbench/index.html", base);
+      url.searchParams.set("embed", "1");
+      const dialog = document.createElement("dialog");
+      this.editor = dialog;
+      dialog.className = "molplot-chart__editor";
+      dialog.setAttribute("aria-label", "Figure editor");
+      const close = document.createElement("button");
+      close.type = "button";
+      close.textContent = "Close editor";
+      close.onclick = () => dialog.close();
+      const iframe = document.createElement("iframe");
+      iframe.title = "MolPlot figure editor";
+      let disconnect: (() => void) | undefined;
+      iframe.onload = async () => {
+        try {
+          const [{ serveFigure }, result] = await Promise.all([
+            import("./figure_bridge"),
+            session.read(),
+          ]);
+          if (this.editor !== dialog || !iframe.contentWindow) return;
+          disconnect?.();
+          const channel = new MessageChannel();
+          disconnect = serveFigure(channel.port1, session);
+          iframe.contentWindow.postMessage(
+            { type: "molplot:connect", result },
+            url.origin,
+            [channel.port2],
+          );
+        } catch (cause) {
+          if (this.editor === dialog) this.fail(cause, "connect editor");
+        }
+      };
+      dialog.addEventListener(
+        "close",
+        () => {
+          disconnect?.();
+          dialog.remove();
+          if (this.editor === dialog) this.editor = null;
+        },
+        { once: true },
+      );
+      iframe.src = url.href;
+      dialog.append(close, iframe);
+      this.append(dialog);
+      dialog.showModal();
+    }
+
     private async openExport(): Promise<void> {
       const { mount } = await loadPreviewUi();
       const chart = this.chart;
@@ -506,6 +662,10 @@ export function defineMolplotChart(tag = "molplot-chart"): void {
     }
 
     private teardown(): void {
+      this.unobserve?.();
+      this.unobserve = undefined;
+      this.editor?.close();
+      this.editor = null;
       this.exportDialog?.close();
       this.exportDialog = null;
       document.removeEventListener("fullscreenchange", this.onFullscreen);

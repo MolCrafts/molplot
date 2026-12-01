@@ -92,9 +92,7 @@ def _collapse_opacity(node: Node) -> None:
         if appearance and appearance.get("opacity") == "editable":
             appearance["opacity"] = "readonly"
     elif (
-        stroke == "editable"
-        and appearance
-        and appearance.get("opacity") == "editable"
+        stroke == "editable" and appearance and appearance.get("opacity") == "editable"
     ):
         appearance["opacity"] = "readonly"
     for child in node.children:
@@ -309,6 +307,21 @@ class MatplotlibEngine:
         self._rev = revision
         self._handles: dict[str, Any] = {}
         self._diagnostics = Diagnostics()
+
+    def fork(self, revision: int) -> MatplotlibEngine:
+        """A private Figure copy for history replay, detached from pyplot's registry."""
+        from copy import deepcopy
+
+        from matplotlib import pyplot as plt
+        from matplotlib.backends.backend_agg import FigureCanvasAgg
+
+        copies = []
+        for figure in self._figs:
+            copied = deepcopy(figure)
+            plt.close(copied)
+            FigureCanvasAgg(copied)
+            copies.append(copied)
+        return MatplotlibEngine(copies, revision=revision)
 
     def revision(self) -> int:
         return self._rev
@@ -1251,20 +1264,26 @@ class MatplotlibEngine:
             self._apply_set(handle, command.component, command.property, command.value)
             if isinstance(handle, Line2D):
                 self._sync_legend(handle)
+            self._ensure_drawn(self._fig_of(handle))
+            result = render_result(self, request_id)
         except Exception as exc:
             if previous is not None:
                 try:
                     self._apply_set(
                         handle, command.component, command.property, previous
                     )
-                except Exception:
-                    pass
+                    if isinstance(handle, Line2D):
+                        self._sync_legend(handle)
+                except Exception as rollback_error:
+                    return fail(
+                        request_id,
+                        "apply_failed",
+                        f"{exc}; rollback failed: {rollback_error}",
+                    )
             return fail(request_id, "apply_failed", str(exc))
-        # Empty title/annotation text drops the node. That is a successful edit:
-        # publish the new scene so the client does not keep a stale revision.
-        self._ensure_drawn(self._fig_of(handle))
         self._rev += 1
-        return ok(request_id, render_result(self, request_id))
+        result.revision = self._rev
+        return ok(request_id, result)
 
     def _apply_set(self, handle: Any, component: str, prop: str, value: Any) -> None:
         if component == "stroke":

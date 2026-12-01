@@ -68,7 +68,10 @@ export function LeftRail({
                 )}
               >
                 <img
-                  src={exportUrl("svg", figure.revision, false, figure.id)}
+                  src={
+                    figure.thumbnail ??
+                    exportUrl("svg", figure.revision, false, figure.id)
+                  }
                   alt=""
                   className="max-h-full max-w-full object-contain"
                   loading="lazy"
@@ -82,8 +85,8 @@ export function LeftRail({
           ))}
           {!figures.length && (
             <p className="text-label text-muted-foreground">
-              Add a figure with <code>molplot serve plot.py</code> in your
-              terminal.
+              Open a Vega-Lite file or add a figure with{" "}
+              <code>molplot serve plot.py</code> in your terminal.
             </p>
           )}
         </nav>

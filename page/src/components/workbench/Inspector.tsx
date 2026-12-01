@@ -25,7 +25,7 @@ import {
   parseStringList,
 } from "@/lib/format";
 import type { HostResult, StyleCommand } from "@/lib/host";
-import { editState, nodePath, nodeTitle, scriptStem } from "@/lib/scene";
+import { editState, nodePath, nodeTitle } from "@/lib/scene";
 import { dashForStyle, ptToPx, pxToPt, styleForDash } from "@/lib/units";
 import { cn } from "@/lib/utils";
 
@@ -128,7 +128,7 @@ export function Inspector({
         ) : null}
         <InspectorSection title="Advanced settings">
           <p className="text-micro text-muted-foreground">
-            {scriptStem(result.script)}.py
+            {result.script?.split(/[/\\]/).pop()}
           </p>
           <details>
             <summary className="cursor-pointer py-2 text-label">Data</summary>
@@ -142,19 +142,21 @@ export function Inspector({
               />
             </div>
           </details>
-          <details>
-            <summary className="cursor-pointer py-2 text-label">
-              Presets and global style
-            </summary>
-            <div className="h-96">
-              <PresetPanel
-                result={result}
-                applying={applying}
-                error={error}
-                onApplyStyle={onApplyStyle}
-              />
-            </div>
-          </details>
+          {result.style && (
+            <details>
+              <summary className="cursor-pointer py-2 text-label">
+                Presets and global style
+              </summary>
+              <div className="h-96">
+                <PresetPanel
+                  result={result}
+                  applying={applying}
+                  error={error}
+                  onApplyStyle={onApplyStyle}
+                />
+              </div>
+            </details>
+          )}
         </InspectorSection>
       </div>
     </ScrollArea>

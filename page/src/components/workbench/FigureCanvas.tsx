@@ -24,6 +24,7 @@ import {
 } from "@/lib/scene";
 import { formatMm, parseSvgSize, stripSvgPreamble } from "@/lib/svg";
 import {
+  artistGid,
   clearDatumHighlight,
   clearPenSelection,
   findArtistPath,
@@ -42,6 +43,7 @@ interface DragState {
 }
 
 export function FigureCanvas({
+  readonly,
   result,
   selectedId,
   highlighted,
@@ -53,6 +55,7 @@ export function FigureCanvas({
   status,
   error,
 }: {
+  readonly: boolean;
   result: HostResult | null;
   selectedId: string | null;
   highlighted: DatumRef | null;
@@ -139,6 +142,10 @@ export function FigureCanvas({
     svg.style.pointerEvents = "none";
     svg.style.userSelect = "none";
     svg.style.setProperty("-webkit-user-drag", "none");
+    for (const [nodeId, mark] of Object.entries(result?.seriesMarks ?? {})) {
+      const groups = svg.querySelectorAll(`.role-mark.${CSS.escape(mark)}`);
+      if (groups.length === 1) groups[0].id = artistGid(nodeId);
+    }
     host.append(document.importNode(svg, true));
     const mounted = host.querySelector("svg");
     if (mounted instanceof SVGElement) {
@@ -146,7 +153,7 @@ export function FigureCanvas({
       mounted.style.pointerEvents = "none";
       mounted.style.setProperty("-webkit-user-drag", "none");
     }
-  }, [markup]);
+  }, [markup, result?.seriesMarks]);
 
   useEffect(() => {
     if (!result) return;
@@ -280,7 +287,7 @@ export function FigureCanvas({
     }));
 
     const box = bboxOf(node);
-    if (!box || !canMove(node)) return;
+    if (readonly || !box || !canMove(node)) return;
     drag.current = {
       nodeId: node.id,
       box,
@@ -449,32 +456,36 @@ export function FigureCanvas({
           </FigureRulers>
         </div>
       </div>
-      {selected?.role === "series" && selected.components.stroke && (
-        <QuickMenu
-          key={`${selected.id}-${menuClick?.id === selected.id ? menuClick.seq : "selection"}`}
-          node={selected}
-          paths={Object.entries(result.paths ?? {}).map(([id, points]) => ({
-            id,
-            points,
-          }))}
-          boxes={walk(result.scene.root).flatMap(({ node }) => {
-            const box = bboxOf(node);
-            return box ? [{ id: node.id, role: node.role, box }] : [];
-          })}
-          paperRef={paperRef}
-          onApply={onApply}
-          anchor={
-            menuClick?.id === selected.id
-              ? menuClick
-              : (result.paths?.[selected.id]?.[
-                  Math.floor((result.paths?.[selected.id]?.length ?? 1) / 4)
-                ] ?? { x: 0.5, y: 0.25 })
-          }
-        />
-      )}
+      {!readonly &&
+        selected?.role === "series" &&
+        selected.components.stroke && (
+          <QuickMenu
+            key={`${selected.id}-${menuClick?.id === selected.id ? menuClick.seq : "selection"}`}
+            node={selected}
+            paths={Object.entries(result.paths ?? {}).map(([id, points]) => ({
+              id,
+              points,
+            }))}
+            boxes={walk(result.scene.root).flatMap(({ node }) => {
+              const box = bboxOf(node);
+              return box ? [{ id: node.id, role: node.role, box }] : [];
+            })}
+            paperRef={paperRef}
+            onApply={onApply}
+            anchor={
+              menuClick?.id === selected.id
+                ? menuClick
+                : (result.paths?.[selected.id]?.[
+                    Math.floor((result.paths?.[selected.id]?.length ?? 1) / 4)
+                  ] ?? { x: 0.5, y: 0.25 })
+            }
+          />
+        )}
       <p className="shrink-0 px-8 py-3 text-center text-micro text-muted-foreground">
-        Click an element to format · Click empty canvas to deselect · Space to
-        pan · Scroll to zoom
+        {readonly
+          ? "Click an element to inspect"
+          : "Click an element to format"}{" "}
+        · Click empty canvas to deselect · Space to pan · Scroll to zoom
       </p>
     </div>
   );

@@ -30,7 +30,7 @@ if (!existsSync(join(SRC, ENTRY))) {
 }
 
 const IMPORT_RE =
-  /from\s*["'](\.\/[^"']+)["']|import\s*\(\s*["'](\.\/[^"']+)["']\s*\)/g;
+  /(?:from|import)\s*["'](\.\/[^"']+)["']|import\s*\(\s*["'](\.\/[^"']+)["']\s*\)/g;
 
 function collect(file, seen) {
   if (seen.has(file)) return;
@@ -53,6 +53,7 @@ collect(ENTRY, files);
 
 rmSync(DEST, { recursive: true, force: true });
 mkdirSync(DEST, { recursive: true });
+cpSync(join(SRC, "workbench"), join(DEST, "workbench"), { recursive: true });
 for (const file of files) {
   cpSync(join(SRC, file), join(DEST, file));
 }

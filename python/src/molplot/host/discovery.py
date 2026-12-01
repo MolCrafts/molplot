@@ -55,7 +55,9 @@ def forget(path: Path, instance: str) -> None:
         pass
 
 
-def append_existing(host: str, port: int, scripts: list[str], cwd: str) -> dict | None:
+def append_existing(
+    host: str, port: int, scripts: list[str], cwd: str, *, readonly: bool = False
+) -> dict | None:
     try:
         data = json.loads(discovery_path(host, port).read_text())
         if data["url"] != endpoint(host, port):
@@ -69,6 +71,10 @@ def append_existing(host: str, port: int, scripts: list[str], cwd: str) -> dict 
             return None
     except (OSError, ValueError, KeyError):
         return None
+    if readonly and not info.get("readonly", False):
+        raise RuntimeError(
+            f"The workbench at {data['url']} is editable. Choose another port for a read-only host."
+        )
     if not scripts:
         return info
     request = Request(

@@ -269,6 +269,18 @@ test("C7.4 C8.1 disconnect removes editing and reconnect reads the host", async 
       .getByRole("toolbar", { name: "Figure commands" })
       .getByRole("button", { name: "Reconnect to host" }),
   ).toBeVisible();
+  await expect(
+    error.getByText("The workbench lost its connection to the figure host.", {
+      exact: true,
+    }),
+  ).toBeVisible();
+  await expect(
+    error.getByRole("button", { name: "Dismiss", exact: true }),
+  ).toHaveCount(0);
+  await error.getByRole("button", { name: "Details" }).click();
+  await expect(
+    error.getByText("Failed to fetch", { exact: true }),
+  ).toBeVisible();
   await expect(edit.getByLabel("Line width")).toHaveCount(0);
   expect(await accessibilityViolations(page)).toEqual([]);
   await page.unroute("**/api/figures");

@@ -7,12 +7,8 @@ import "@fluentui/web-components/dropdown/define.js";
 import "@fluentui/web-components/listbox/define.js";
 import "@fluentui/web-components/option/define.js";
 import "@fluentui/web-components/dialog/define.js";
-import "@fluentui/web-components/message-bar/define.js";
-import "@fluentui/web-components/accordion/define.js";
-import "@fluentui/web-components/accordion-item/define.js";
 import "@fluentui/web-components/field/define.js";
 import type {
-  AccordionItem,
   Button,
   Dialog,
   Dropdown,
@@ -20,8 +16,8 @@ import type {
   TextInput,
   ToggleButton,
 } from "@fluentui/web-components";
+import { createNativeErrorBar } from "@molcrafts/ui/native-error";
 import { light } from "../brand";
-import { diagnosticText } from "../diagnostic-text";
 import { downloadBlob } from "../download";
 import { type CropBounds, contentBounds, loadImage } from "./crop";
 import {
@@ -70,32 +66,9 @@ h2{font-size:var(--fontSizeBase500);line-height:var(--lineHeightBase500);font-we
 .unit{font-size:var(--fontSizeBase300);line-height:var(--lineHeightBase300)}
 .field fluent-text-input::part(control){text-align:right;font-variant-numeric:tabular-nums}
 /* Anchor the error view to the viewport so disclosing a diagnostic never recenters the modal. */
-fluent-dialog:has(#failure:not([hidden]))::part(dialog){
+fluent-dialog:has(.form > [role=alert])::part(dialog){
   margin-block: min(12dvh,6rem) auto;
   max-height:calc(100dvh - min(12dvh,6rem) - var(--spacingVerticalM));
-}
-#failure{
-  grid-template:"body actions" auto / minmax(0,1fr) 0;
-  padding-block:var(--spacingVerticalXS);
-}
-.failure-layout{
-  display:grid;
-  grid-template-columns:auto minmax(0,1fr) auto;
-  align-items:first baseline;
-  gap:var(--spacingVerticalXS) var(--spacingHorizontalS);
-  overflow-wrap:anywhere;
-}
-.failure-icon{display:flex;color:var(--colorPaletteRedForeground1)}
-.failure-layout fluent-accordion,#details{display:contents}
-#details::part(heading){grid-column:3;grid-row:1}
-#details::part(content){grid-column:2 / -1;margin:0;min-width:0}
-#failure-detail{
-  display:block;
-  font:var(--fontSizeBase200)/var(--lineHeightBase200) var(--fontFamilyMonospace);
-  white-space:pre-wrap;
-  max-block-size:8lh;
-  overflow-y:auto;
-  user-select:text;
 }
 .field [role=alert]{color:var(--colorPaletteRedForeground1)}
 svg{fill:currentColor}footer{justify-content:flex-end}#status{margin-inline-end:auto}
@@ -155,9 +128,8 @@ function showImageExportDialog(host: HTMLElement, options: Options) {
   const download = get<Button>("download");
   const status = get("status");
   const size = get("size");
-  const failure = get("failure");
-  const failureDetail = get("failure-detail");
-  const details = get<AccordionItem>("details");
+  const actions = get("export-actions");
+  let failure: HTMLElement | undefined;
   let image: HTMLImageElement | undefined;
   let source: Awaited<ReturnType<Options["capture"]>> | undefined;
   let mode = "none";
@@ -258,8 +230,8 @@ function showImageExportDialog(host: HTMLElement, options: Options) {
   ) {
     if (busy) return;
     busy = true;
-    failure.hidden = true;
-    details.expanded = false;
+    failure?.remove();
+    failure = undefined;
     status.textContent = message;
     refresh();
     try {
@@ -268,11 +240,11 @@ function showImageExportDialog(host: HTMLElement, options: Options) {
     } catch (error) {
       status.textContent = "";
       if (!(error instanceof DOMException && error.name === "AbortError")) {
-        get("failure-message").textContent = failureMessage;
-        failureDetail.textContent = diagnosticText(
-          error instanceof Error ? error.message : String(error),
-        );
-        failure.hidden = false;
+        failure = createNativeErrorBar({
+          sentence: failureMessage,
+          detail: error instanceof Error ? error.message : String(error),
+        });
+        actions.before(failure);
       }
     } finally {
       busy = false;

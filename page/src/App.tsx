@@ -4,6 +4,7 @@ import {
   Spinner,
   tokens,
 } from "@fluentui/react-components";
+import { ErrorBar } from "@molcrafts/ui/react-error";
 import type { JSX } from "react";
 import { useLayoutEffect, useRef, useState } from "react";
 import { WorkbenchShell } from "@/components/blocks/workbench-shell";
@@ -14,16 +15,30 @@ import { FormatToolbar } from "@/components/workbench/FormatToolbar";
 import { Inspector } from "@/components/workbench/Inspector";
 import { LeftRail, type LeftTab } from "@/components/workbench/LeftRail";
 import { PlotToolbar } from "@/components/workbench/PlotToolbar";
-import {
-  figureFailureMessage,
-  WorkbenchError,
-} from "@/components/workbench/WorkbenchError";
 import { useColorMode } from "@/hooks/useColorMode";
 import { useHostSession } from "@/hooks/useHostSession";
+import type { FigureOperation } from "@/lib/figure-session";
 import type { FigureSelection, WorkbenchObserver } from "@/lib/host";
 import { defaultSelection, findNode, nodePath } from "@/lib/scene";
 
 import { useDocumentTheme } from "@/styles/useDocumentTheme";
+
+function figureFailureMessage(operation: FigureOperation, title: string) {
+  switch (operation) {
+    case "load":
+      return `Could not load ${title}.`;
+    case "ticks":
+      return `Could not update the tick labels on ${title}.`;
+    case "style":
+      return `Could not apply the requested style to ${title}.`;
+    case "redo":
+      return `Could not redo the edit to ${title}.`;
+    case "undo":
+      return `Could not undo the last edit to ${title}.`;
+    case "edit":
+      return `Could not apply the edit to ${title}.`;
+  }
+}
 
 const useStyles = makeStyles({
   canvasStatus: {
@@ -157,39 +172,39 @@ export function App({
         notice={
           <>
             {session.catalogError ? (
-              <WorkbenchError
-                message="The workbench lost its connection to the figure host."
+              <ErrorBar
+                sentence="The workbench lost its connection to the figure host."
                 detail={session.catalogError}
               />
             ) : (
               session.failures.map((f) => (
-                <WorkbenchError
+                <ErrorBar
                   key={JSON.stringify(f)}
-                  message={figureFailureMessage(f.operation, f.title)}
+                  sentence={figureFailureMessage(f.operation, f.title)}
                   detail={f.detail}
-                  onDismiss={() => session.dismissFailure(f)}
+                  dismiss={() => session.dismissFailure(f)}
                 />
               ))
             )}
             {copyError && (
-              <WorkbenchError
-                message="Could not copy the command."
+              <ErrorBar
+                sentence="Could not copy the command."
                 detail={copyError}
-                onDismiss={() => setCopyError(null)}
+                dismiss={() => setCopyError(null)}
               />
             )}
             {session.fileError && (
-              <WorkbenchError
-                message={session.fileError.message}
+              <ErrorBar
+                sentence={session.fileError.message}
                 detail={session.fileError.detail}
-                onDismiss={session.dismissFileError}
+                dismiss={session.dismissFileError}
               />
             )}
             {session.exampleError && (
-              <WorkbenchError
-                message="Could not open the example figure."
+              <ErrorBar
+                sentence="Could not open the example figure."
                 detail={session.exampleError}
-                onDismiss={session.dismissExampleError}
+                dismiss={session.dismissExampleError}
               />
             )}
           </>

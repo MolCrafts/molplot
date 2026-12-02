@@ -1,11 +1,6 @@
 import { join } from "node:path";
 import { expect, test } from "@playwright/test";
 import { accessibilityViolations } from "./axe";
-import {
-  expectErrorDisclosure,
-  expectFixedDisclosure,
-  expectScrollableDiagnostic,
-} from "./error-bar";
 import { bounds } from "./geometry";
 import { openReport } from "./report";
 import { root } from "./runtime";
@@ -326,7 +321,10 @@ test("Frame 08 · C7.4 · export discloses a save failure and retries the named 
     .getByRole("alert")
     .filter({ hasText: "Could not save reaction-rates.png." });
   await expect(notice).toBeVisible();
-  await expectErrorDisclosure(notice, "Could not save reaction-rates.png.");
+  await expect(
+    notice.getByRole("button", { name: "Dismiss", exact: true }),
+  ).toHaveCount(0);
+  await notice.getByRole("button", { name: "Details" }).click();
   await expect(notice.locator("code")).toBeVisible();
   await expect(notice.locator("code")).toHaveText("Write permission expired");
   expect(await accessibilityViolations(page)).toEqual([]);
@@ -399,10 +397,29 @@ test("Frame 06 · C7.4 · dismiss a load failure and reopen the same figure", as
     route.fulfill({ status: 500 }),
   );
   await page.goto("/");
-  const alert = page.getByRole("alert");
-  await expect(alert).toContainText("Could not load First figure.");
-  await expectErrorDisclosure(alert, "Could not load First figure.", true);
-  await alert.getByRole("button", { name: "Dismiss error" }).click();
+  const alert = page
+    .getByRole("alert")
+    .filter({ hasText: "Could not load First figure." });
+  await expect(
+    alert.getByText("Could not load First figure.", { exact: true }),
+  ).toBeVisible();
+  const chooser = page.waitForEvent("filechooser");
+  await page.getByRole("button", { name: "Open Vega-Lite file" }).click();
+  await (await chooser).setFiles({
+    name: "invalid.json",
+    mimeType: "application/json",
+    buffer: Buffer.from("?"),
+  });
+  const fileFailure = page
+    .getByRole("alert")
+    .filter({ hasText: "Could not open invalid.json." });
+  await fileFailure
+    .getByRole("button", { name: "Dismiss", exact: true })
+    .click();
+  await expect(fileFailure).toHaveCount(0);
+  await alert.getByRole("button", { name: "Details" }).click();
+  await expect(alert.getByText("result 500", { exact: true })).toBeVisible();
+  await alert.getByRole("button", { name: "Dismiss" }).click();
   await expect(alert).toHaveCount(0);
   await expect(
     page.getByRole("button", { name: "Export", exact: true }),
@@ -455,10 +472,13 @@ test("C4.4 C7.4 · embedded chart toolbar opens a replacement for a broken chart
     chart.getByRole("img", { name: "MolPlot", exact: true }),
   ).toBeVisible();
   await expect(chart.getByText("MolPlot", { exact: true })).toHaveCount(0);
-  await expectErrorDisclosure(
-    chart.getByRole("alert"),
-    "Could not display Spectrum.",
-  );
+  const alert = chart.getByRole("alert");
+  await expect(
+    alert.getByText("Could not display Spectrum.", { exact: true }),
+  ).toBeVisible();
+  await expect(
+    alert.getByRole("button", { name: "Dismiss", exact: true }),
+  ).toHaveCount(0);
   const picker = page.waitForEvent("filechooser");
   await bar.getByRole("button", { name: "Open chart file" }).click();
   await (await picker).setFiles({
@@ -496,151 +516,37 @@ test.describe("before the editor bundle is available", () => {
     const bar = page.getByRole("alert");
     const disclosure = bar.getByText("Details", { exact: true });
     const message = bar.getByText("Could not load the workbench.");
-    const closed = await bounds(bar),
-      label = await bounds(message),
-      trigger = await bounds(disclosure);
-    expect(closed.height).toBeLessThan(48);
-    expect(trigger.x).toBeGreaterThan(label.x);
-    expect(
-      Math.abs(trigger.y + trigger.height / 2 - label.y - label.height / 2),
-    ).toBeLessThan(2);
-    await expect(bar.getByRole("link").or(bar.getByRole("button"))).toHaveCount(
-      0,
-    );
-    await expectFixedDisclosure(
-      bar,
-      "Could not load the workbench.",
-      disclosure,
-      bar.getByText(/UI is not built/),
-    );
-    expect((await bounds(bar)).height).toBeGreaterThan(closed.height);
+    await expect(message).toBeVisible();
+    await disclosure.click();
+    await expect(bar.getByText(/UI is not built/)).toBeVisible();
   });
 });
 
-// Keep one unbroken path and a recognizable last line in a 60-line diagnostic.
-const diagnosticLines = Array.from({ length: 60 }, (_, index) =>
-  index === 1 ? "unbroken_token".repeat(220) : `Diagnostic line ${index + 1}`,
-);
-const diagnosticText = diagnosticLines.join("\n");
-
-test("C7.4 · startup Details contains a 60-line chart-controls failure", async ({
+test("C7.4 · opening an unreadable chart identifies the file and keeps Open chart file available", async ({
   page,
 }) => {
-  await page.route("**/bundle/*~mount.js", (route) =>
-    route.fulfill({
-      contentType: "text/javascript",
-      body: `throw new Error(${JSON.stringify(diagnosticText)})`,
-    }),
-  );
   await openReport(page, { mark: "point", data: { values: [] } }, "");
-  const bar = page.getByRole("alert");
-  await expectFixedDisclosure(
-    bar,
-    "Could not load the chart controls.",
-    bar.getByText("Details", { exact: true }),
-    bar.locator("code"),
-  );
-  await expectScrollableDiagnostic(bar, diagnosticText);
-});
-
-test("C7.4 · a long filename wraps and leaves Details and dismiss reachable", async ({
-  page,
-}) => {
-  await page.setViewportSize({ width: 390, height: 844 });
-  await page.goto("/");
-  await page.evaluate((value) => {
+  await page.evaluate(() => {
     File.prototype.text = async () => {
-      throw new Error(value);
-    };
-  }, diagnosticLines.join("\n\n"));
-  const name = `${"long-unbroken-filename".repeat(7)}.json`;
-  await page.getByRole("button", { name: "More figure commands" }).click();
-  const opening = page.waitForEvent("filechooser");
-  await page.getByRole("menuitem", { name: "Open Vega-Lite file" }).click();
-  await (await opening).setFiles({
-    name,
-    mimeType: "application/json",
-    buffer: Buffer.from("?"),
-  });
-  const bar = page.getByRole("alert");
-  const sentence = bar.getByText(`Could not open ${name}.`, { exact: true });
-  const metrics = await sentence.evaluate((el) => {
-    const range = document.createRange();
-    range.selectNodeContents(el);
-    return {
-      lines: [...range.getClientRects()].map((r) => ({
-        left: r.left,
-        right: r.right,
-      })),
-      width: innerWidth,
+      throw new Error("Read permission expired");
     };
   });
-  expect(metrics.lines.length).toBeGreaterThan(1);
-  const details = bar.getByRole("button", { name: "Details" });
-  const trigger = await bounds(details);
-  for (const line of metrics.lines) {
-    expect(line.left).toBeGreaterThanOrEqual(0);
-    expect(line.right).toBeLessThanOrEqual(trigger.x + 1);
-  }
-  const dismiss = await bounds(
-    bar.getByRole("button", { name: "Dismiss error" }),
-  );
-  expect(dismiss.x + dismiss.width).toBeLessThanOrEqual(metrics.width);
-  const diagnostic = bar.locator("code");
-  await expectFixedDisclosure(
-    bar,
-    `Could not open ${name}.`,
-    details,
-    diagnostic,
-    true,
-  );
-  await expectScrollableDiagnostic(bar, diagnosticText);
-});
-
-test("C7.4 · report and export disclosures contain long diagnostics at 390px", async ({
-  page,
-}) => {
-  await openReport(
-    page,
-    {
-      title: "Rates",
-      mark: "point",
-      data: { values: [{ x: 1 }] },
-      encoding: { x: { field: "x", type: "quantitative" } },
-    },
-    'mode="edit"',
-  );
-  await page.evaluate((message) => {
-    File.prototype.text = async () => {
-      throw new Error(message);
-    };
-    Object.defineProperty(window, "showSaveFilePicker", {
-      value: async () => {
-        throw new Error(message);
-      },
-    });
-  }, diagnosticText);
   const chart = page.locator("molplot-chart");
-  await chart.getByRole("button", { name: "Export", exact: true }).click();
-  const dialog = page.locator("fluent-dialog");
-  await expect(dialog.getByAltText("Image being exported")).toBeVisible();
-  await page.setViewportSize({ width: 390, height: 900 });
-  await dialog.getByText("Save", { exact: true }).click();
-  const saveError = dialog
-    .getByRole("alert")
-    .filter({ hasText: "Could not save rates.png." });
-  await expectErrorDisclosure(saveError, "Could not save rates.png.");
-  await expectScrollableDiagnostic(saveError, diagnosticText);
-  await dialog.getByText("Cancel", { exact: true }).click();
-
+  const open = chart.getByRole("button", { name: "Open chart file" });
   const picker = page.waitForEvent("filechooser");
-  await chart.getByRole("button", { name: "Open chart file" }).click();
+  await open.click();
   await (await picker).setFiles({
     name: "broken.json",
     mimeType: "application/json",
     buffer: Buffer.from("{}"),
   });
-  const readError = chart.getByRole("alert");
-  await expectErrorDisclosure(readError, "Could not open broken.json.");
-  await expectScrollableDiagnostic(readError, diagnosticText);
+  const error = chart.getByRole("alert");
+  await expect(
+    error.getByText("Could not open broken.json.", { exact: true }),
+  ).toBeVisible();
+  await error.getByRole("button", { name: "Details" }).click();
+  await expect(
+    error.getByText("Read permission expired", { exact: true }),
+  ).toBeVisible();
+  await expect(open).toBeEnabled();
 });

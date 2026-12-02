@@ -81,7 +81,7 @@ class Session:
             "canUndo": self.cursor > 0 and 0 in self.checkpoints,
             "canRedo": self.cursor < len(self.edits),
         }
-        payload["figureCount"] = len(getattr(self.engine, "_figs", [None]))
+        payload["figureCount"] = len(self.engine.figures)
         payload.update(self.engine.workbench_extras())
         payload["style"] = style_payload(self.style_source, self.style_name)
         return payload
@@ -208,7 +208,7 @@ class Session:
                 rendered = render_result(engine, request_id)
         except Exception as exc:  # noqa: BLE001 -- native Artist restore failures become command errors.
             return apply_result_to_json(fail(request_id, "apply_failed", str(exc)))
-        for old in self.engine._figs:
+        for old in self.engine.figures:
             plt.close(old)
         self.engine, self.rc, self.style_source, self.style_name = (
             engine,
@@ -302,7 +302,6 @@ class Session:
                 )
             payload["script"] = self.script
             return payload
-        old_figs = list(getattr(self.engine, "_figs", []))
         new_engine = MatplotlibEngine(figs, revision=self.engine.revision() + 1)
         try:
             rendered = render_result(new_engine, request_id)
@@ -335,11 +334,6 @@ class Session:
         self.engine = new_engine
         self.style_source = source
         self.style_name = name if source != "custom" else "custom"
-        for fig in old_figs:
-            try:
-                plt.close(fig)
-            except Exception:
-                logger.exception("Could not close a replaced figure")
         payload = apply_result_to_json(ok(request_id, rendered))
         payload["script"] = self.script
         if payload.get("result"):

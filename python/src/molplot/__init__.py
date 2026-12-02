@@ -23,6 +23,16 @@ from __future__ import annotations
 
 from .charts import bar, gantt, line, scatter
 from .convert import to_png, to_svg
+from .figure import (
+    DOUBLE_COLUMN,
+    DPI,
+    SINGLE_COLUMN,
+    figsize,
+    figure,
+    subplot_mosaic,
+    subplots,
+)
+from .overlap import Overlap, overlaps
 from .palette import color, cycle, default_color, diverging, palette, sequential
 from .preset import DEFAULT_PRESET, PRESET_NAMES, get_preset, rc_params, resolve
 from .render import render
@@ -72,4 +82,15 @@ __all__ = [
     # exact web-parity export
     "to_png",
     "to_svg",
+    # journal-sized matplotlib figures
+    "SINGLE_COLUMN",
+    "DOUBLE_COLUMN",
+    "DPI",
+    "figsize",
+    "figure",
+    "subplots",
+    "subplot_mosaic",
+    # layout check
+    "Overlap",
+    "overlaps",
 ]

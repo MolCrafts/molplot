@@ -1,9 +1,23 @@
+import {
+  Checkbox,
+  Field,
+  FluentProvider,
+  makeStyles,
+  Select,
+  tokens,
+} from "@fluentui/react-components";
 import { defineMolplotChart } from "@molcrafts/molplot";
-import { createElement, useEffect, useState } from "react";
+import { createElement, useState } from "react";
+import { ProductMark } from "../../../page/src/components/workbench/ProductMark";
+import { ThemeMenu } from "../../../page/src/components/workbench/ThemeMenu";
+import { useColorMode } from "../../../page/src/hooks/useColorMode";
+import { useDocumentTheme } from "../../../page/src/styles/useDocumentTheme";
 
 defineMolplotChart();
 
 const ENERGY_SPEC = JSON.stringify({
+  description:
+    "Energy decreases from 1.00 to 0.29 arbitrary units across five simulation steps.",
   mark: { type: "line", point: true },
   data: {
     values: [
@@ -28,115 +42,116 @@ const ENERGY_SPEC = JSON.stringify({
   },
 });
 
+const useStyles = makeStyles({
+  bar: {
+    height: "40px",
+    display: "flex",
+    alignItems: "center",
+    justifyContent: "space-between",
+    paddingInline: tokens.spacingHorizontalM,
+  },
+  main: {
+    minHeight: "100vh",
+    boxSizing: "border-box",
+    paddingBlock: tokens.spacingVerticalXXXL,
+    paddingInline: tokens.spacingHorizontalXXL,
+  },
+  column: { maxWidth: "760px", marginInline: "auto" },
+  header: { marginBlockEnd: tokens.spacingVerticalXXL },
+  heading: {
+    fontSize: tokens.fontSizeBase600,
+    lineHeight: tokens.lineHeightBase600,
+    fontWeight: tokens.fontWeightSemibold,
+    marginBlockStart: tokens.spacingVerticalSNudge,
+    marginBlockEnd: tokens.spacingVerticalXS,
+  },
+  description: { maxWidth: "72ch", color: tokens.colorNeutralForeground2 },
+  controls: {
+    display: "flex",
+    flexWrap: "wrap",
+    alignItems: "center",
+    gap: tokens.spacingHorizontalL,
+    marginBlockEnd: tokens.spacingVerticalL,
+    padding: `${tokens.spacingVerticalMNudge} ${tokens.spacingHorizontalM}`,
+    fontSize: tokens.fontSizeBase200,
+    border: `${tokens.strokeWidthThin} solid ${tokens.colorNeutralStroke2}`,
+    borderRadius: tokens.borderRadiusLarge,
+    backgroundColor: tokens.colorNeutralBackground2,
+  },
+  figure: {
+    padding: tokens.spacingHorizontalSNudge,
+    border: `${tokens.strokeWidthThin} solid ${tokens.colorNeutralStroke2}`,
+    borderRadius: tokens.borderRadiusLarge,
+  },
+  help: {
+    maxWidth: "72ch",
+    marginBlockStart: tokens.spacingVerticalM,
+    fontSize: tokens.fontSizeBase200,
+    color: tokens.colorNeutralForeground2,
+  },
+});
+
 export function App() {
   const [preset, setPreset] = useState("molplot");
-  const [dark, setDark] = useState(false);
+  const { dark, choose, preference } = useColorMode();
   const [interactive, setInteractive] = useState(true);
 
-  useEffect(() => {
-    document.documentElement.classList.toggle("dark", dark);
-  }, [dark]);
-
-  const foreground = dark ? "#e8eee9" : "#14271d";
-  const background = dark ? "#101813" : "#f5f7f5";
-  const surface = dark ? "#17231b" : "#ffffff";
-  const rule = dark ? "#385044" : "#cad5ce";
+  const styles = useStyles();
+  const theme = useDocumentTheme(dark);
 
   return (
-    <main
-      style={{
-        minHeight: "100vh",
-        boxSizing: "border-box",
-        padding: "32px 20px",
-        background,
-        color: foreground,
-        fontFamily: "Inter, ui-sans-serif, system-ui, sans-serif",
-      }}
-    >
-      <div style={{ width: "min(100%, 760px)", margin: "0 auto" }}>
-        <header style={{ marginBottom: 20 }}>
-          <div
-            style={{
-              fontSize: 11,
-              fontWeight: 700,
-              letterSpacing: "0.12em",
-              textTransform: "uppercase",
-              opacity: 0.58,
-            }}
-          >
-            Local development
-          </div>
-          <h1 style={{ margin: "6px 0 4px", fontSize: 26 }}>
-            MolPlot Web Component Example
-          </h1>
-          <p style={{ margin: 0, fontSize: 14, opacity: 0.68 }}>
-            This page imports <code>core/src</code> directly. Changes hot-reload
-            without an npm release.
-          </p>
-        </header>
+    <FluentProvider theme={theme}>
+      <header className={styles.bar}>
+        <ProductMark />
+        <ThemeMenu preference={preference} onChooseMode={choose} />
+      </header>
+      <main className={styles.main}>
+        <div className={styles.column}>
+          <header className={styles.header}>
+            <h1 className={styles.heading}>Chart example</h1>
+            <p className={styles.description}>
+              Choose a preset to see how it formats the same energy
+              measurements.
+            </p>
+          </header>
 
-        <section
-          style={{
-            display: "flex",
-            flexWrap: "wrap",
-            gap: 16,
-            alignItems: "center",
-            marginBottom: 16,
-            padding: "10px 12px",
-            border: `1px solid ${rule}`,
-            borderRadius: 8,
-            background: surface,
-          }}
-        >
-          <label style={{ fontSize: 13 }}>
-            Preset{" "}
-            <select
-              value={preset}
-              onChange={(event) => setPreset(event.target.value)}
-            >
-              <option value="molplot">molplot</option>
-              <option value="molplot-paper">molplot-paper</option>
-            </select>
-          </label>
-          <label style={{ fontSize: 13 }}>
-            <input
-              type="checkbox"
+          <section className={styles.controls}>
+            <Field label="Preset">
+              <Select
+                appearance="underline"
+                value={preset}
+                onChange={(_, data) => setPreset(data.value)}
+              >
+                <option value="molplot">molplot</option>
+                <option value="molplot-paper">molplot-paper</option>
+              </Select>
+            </Field>
+            <Checkbox
+              label="Interactive chart"
               checked={interactive}
-              onChange={(event) => setInteractive(event.target.checked)}
-            />{" "}
-            interactive
-          </label>
-          <label style={{ fontSize: 13 }}>
-            <input
-              type="checkbox"
-              checked={dark}
-              onChange={(event) => setDark(event.target.checked)}
-            />{" "}
-            dark
-          </label>
-        </section>
+              onChange={(_, data) => setInteractive(data.checked === true)}
+            />
+          </section>
 
-        <section
-          style={{
-            padding: 6,
-            border: `1px solid ${rule}`,
-            borderRadius: 10,
-            background: surface,
-          }}
-        >
-          {createElement("molplot-chart", {
-            preset,
-            theme: dark ? "dark" : "light",
-            interactive: String(interactive),
-            spec: ENERGY_SPEC,
-          })}
-        </section>
+          <section
+            aria-label="Energy by simulation step"
+            className={styles.figure}
+          >
+            {createElement("molplot-chart", {
+              "aria-label": "Energy by simulation step",
+              preset,
+              theme: dark ? "dark" : "light",
+              interactive: String(interactive),
+              spec: ENERGY_SPEC,
+            })}
+          </section>
 
-        <p style={{ margin: "12px 2px 0", fontSize: 12, opacity: 0.62 }}>
-          Drag to pan · wheel over an axis to zoom · Shift + wheel zooms both
-          axes · double-click resets.
-        </p>
-      </div>
-    </main>
+          <p className={styles.help}>
+            Drag to pan or scroll over one axis to zoom. Hold Shift while
+            scrolling to zoom both axes. Double-click to reset.
+          </p>
+        </div>
+      </main>
+    </FluentProvider>
   );
 }

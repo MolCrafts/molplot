@@ -1,0 +1,15 @@
+{
+  "host": "native",
+  "brand": "src/brand.ts",
+  "roots": ["src"],
+  "libraries": {
+    "vega": "Runtime for scientific Vega charts",
+    "vega-lite": "Compiles the user’s Vega-Lite spec",
+    "vega-embed": "Mounts the scientific chart and supplies the export view"
+  },
+  "scientificColor": {
+    "src/figure_paint.ts": "Scientific mark colors",
+    "src/presets/generated.ts": "Generated publication preset colors",
+    "src/semantic/fake.ts": "Scientific marks in the in-memory reference figure"
+  }
+}

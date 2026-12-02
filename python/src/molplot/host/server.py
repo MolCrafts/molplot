@@ -84,6 +84,17 @@ def create_app(
             raise HTTPException(status_code=400, detail=str(exc)) from exc
         return {**workspace.catalog(), "added": added}
 
+    @app.post("/api/example")
+    def open_example() -> dict[str, Any]:
+        if readonly:
+            raise HTTPException(status_code=403, detail="This workbench is read-only.")
+        with workspace.lock:
+            sample = Path(__file__).with_name("example_figure.py")
+            for entry in workspace.entries.values():
+                if entry.session.script == str(sample):
+                    return entry.metadata()
+            return workspace.add_scripts([str(sample)], str(sample.parent))[0]
+
     @app.get("/api/result")
     def get_result(
         request_id: str = Query("result", alias="requestId"), figure: str | None = None

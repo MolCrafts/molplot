@@ -614,6 +614,28 @@ def test_axis_ticks_labels_format_and_scale():
     assert ax.get_xscale() == "log"
 
 
+def test_edit_visible_tick_labels_preserves_offscreen_ticks_and_inverted_limits():
+    fig, ax = plt.subplots()
+    ax.set_xticks([-1, 0, 1, 2], labels=["before", "zero", "one", "after"])
+    ax.set_xlim(1.1, -0.1)
+    ax.tick_params(axis="x", labeltop=True, labelbottom=False)
+    engine = MatplotlibEngine(fig)
+    axis = next(
+        n for n in find_by_role(engine.reflect().root, "axis") if n.id.endswith("/x")
+    )
+    assert axis.components.axis.ticks == [0, 1]
+    assert axis.components.axis.tickLabels == ["zero", "one"]
+    result = _apply(engine, axis, "axis", "tickLabels", ["low", "high"])
+    assert result.ok, result.error
+    assert list(ax.get_xlim()) == pytest.approx([1.1, -0.1])
+    assert [label.get_text() for label in ax.get_xticklabels()] == [
+        "before",
+        "low",
+        "high",
+        "after",
+    ]
+
+
 def test_figure_size_and_panel_limits_round_trip():
     fig, ax = plt.subplots(figsize=(3.4, 2.5))
     ax.plot([0, 1], [0, 1])

@@ -150,6 +150,14 @@ def test_cli_serve_accepts_empty_workspace(monkeypatch):
     assert received == [[]]
 
 
+def test_result_reports_actual_dpi_by_scene_figure():
+    figures = [plt.figure(dpi=144), plt.figure(dpi=240)]
+    client = TestClient(create_app(Session(figures, script="/tmp/multi.py")))
+    result = client.get("/api/result").json()
+    first, second = result["scene"]["root"]["children"]
+    assert result["figureDpi"] == {first["id"]: 144, second["id"]: 240}
+
+
 def test_result_reports_figure_count():
     client = _client()
     result = client.get("/api/result").json()
@@ -256,6 +264,8 @@ def test_readonly_host_denies_writes_to_native_figure():
     catalog = client.get("/api/figures").json()
     before = client.get("/api/result").json()
     assert catalog["readonly"] and before["readonly"]
+    assert client.post("/api/example").status_code == 403
+    assert client.get("/api/figures").json() == catalog
     for kind in ("set", "style", "undo", "redo"):
         response = client.post(
             "/api/commands",

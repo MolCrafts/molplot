@@ -1,5 +1,6 @@
 import * as vega from "vega";
 import { compile, type TopLevelSpec } from "vega-lite";
+import { vegaDefaultLine } from "../../figure_paint";
 import {
   checkSetCommand,
   type Engine,
@@ -405,7 +406,7 @@ export class VegaEngine implements Engine {
         ? normalizeHex(mark.color)
         : typeof enc.color?.value === "string"
           ? normalizeHex(enc.color.value)
-          : "#4c78a8";
+          : vegaDefaultLine;
     const width =
       typeof mark.strokeWidth === "number" ? mark.strokeWidth : undefined;
     const colorState: EditState = colorField ? "readonly" : "editable";

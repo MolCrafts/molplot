@@ -22,13 +22,13 @@ SCRIPT_SOURCE = "script"
 CUSTOM_SOURCE = "custom"
 
 INSTALL_HINTS = {
-    "scienceplots": "Install scienceplots in this Python environment (`pip install scienceplots`).",
-    "seaborn": "Install seaborn in this Python environment (`pip install seaborn`).",
+    "scienceplots": "Install scienceplots in this Python environment (pip install scienceplots).",
+    "seaborn": "Install seaborn in this Python environment (pip install seaborn).",
 }
 
 LATEX_HINT = (
     "Matplotlib TeX needs type1cm.sty, which TeX Live basic does not ship. "
-    "Install with `tlmgr install type1cm`, or leave TeX off. "
+    "Install with tlmgr install type1cm, or leave TeX off. "
     "scienceplots styles then use no-latex."
 )
 

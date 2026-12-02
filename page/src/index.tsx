@@ -3,8 +3,6 @@ import { createRoot } from "react-dom/client";
 import { remoteFigure } from "../../core/src/figure_bridge";
 import type { VegaFigureSession } from "../../core/src/figure_session";
 import { App } from "./App";
-import "@molcrafts/ui/styles.css";
-import "@/styles/tailwind.css";
 
 const root = document.getElementById("root");
 if (!root) {

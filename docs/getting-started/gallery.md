@@ -158,7 +158,7 @@ encoding:
 
 </div>
 
-**Colour, size, and shape**
+**Color, size, and shape**
 
 </figure>
 
@@ -184,7 +184,7 @@ encoding:
 
 </div>
 
-**Colour by value**
+**Color by value**
 
 </figure>
 

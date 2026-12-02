@@ -1,4 +1,4 @@
-import { downloadBlob } from "@molcrafts/ui-web-components/save-file";
+import { downloadBlob } from "./download";
 import { VegaEngine } from "./engines/vega/vega_engine";
 import { fail, renderResult } from "./semantic/engine";
 import type {
@@ -26,7 +26,7 @@ export interface VegaFigureSession {
   apply(
     command: Command | HistoryCommand,
     requestId: string,
-  ): Promise<ApplyResult>;
+  ): Promise<Omit<ApplyResult, "result"> & { result?: VegaFigureResult }>;
   subscribe(listener: () => void): () => void;
   save(revision: number): void | Promise<void>;
   download(format: string, revision: number): void | Promise<void>;
@@ -124,7 +124,8 @@ export class VegaFigure {
           if (this.closed)
             return fail(requestId, "stale_revision", "Figure has closed.");
           const applied = await this.engine.apply(copied, requestId);
-          if (!applied.ok || !applied.result) return applied;
+          if (!applied.ok || !applied.result)
+            return { requestId, ok: false, error: applied.error };
           this.cached = applied.result;
           this.publish();
           return {

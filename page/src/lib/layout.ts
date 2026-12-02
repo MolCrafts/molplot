@@ -1,26 +1,18 @@
-import { createWorkbenchLayout } from "@molcrafts/ui";
+/**
+ * Container width (px) below which inline rails become edge drawers.
+ * Measured on the shell, not the viewport — embeds are often narrower.
+ */
+const INLINE_PANEL_BREAKPOINT = 1280;
 
-export {
-  COARSE_POINTER_INLINE_PANEL_BREAKPOINT,
-  clampResizeHeight,
-  INLINE_PANEL_BREAKPOINT,
-  maxResizeHeight,
-  RESIZE_KEYBOARD_STEP_PX,
-  RESIZE_MAX_HEIGHT_RATIO,
-  RESIZE_MIN_HEIGHT_PX,
-  SIDE_PANEL_MIN_TRAVEL_PCT,
-} from "@molcrafts/ui";
+/** Coarse-pointer hosts need more canvas; drawers kick in earlier. */
+const COARSE_POINTER_INLINE_PANEL_BREAKPOINT = 1580;
 
-export const SIDE_PANEL = {
-  minPct: 15,
-  maxPct: 30,
-  openDefaultPct: 15,
-} as const;
-export const SIDE_PANEL_MIN_PX = 240;
-export const CANVAS_MIN_PCT = 100 - SIDE_PANEL.maxPct;
-export const {
-  sidePanelMinPct,
-  sidePanelMaxPct,
-  isSidePanelOpen,
-  resolveWorkbenchPanelLayout,
-} = createWorkbenchLayout({ ...SIDE_PANEL, minWidthPx: SIDE_PANEL_MIN_PX });
+export function usesDrawers(width: number, coarse: boolean) {
+  return (
+    width > 0 &&
+    width <
+      (coarse
+        ? COARSE_POINTER_INLINE_PANEL_BREAKPOINT
+        : INLINE_PANEL_BREAKPOINT)
+  );
+}

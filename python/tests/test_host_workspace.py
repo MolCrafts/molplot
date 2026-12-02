@@ -301,3 +301,37 @@ def test_undo_redo_style_keeps_revision_and_script_execution_scoped(tmp_path):
     ]
     assert not branch["history"]["canRedo"]
     assert change(color)["error"]["code"] == "stale_revision"
+def test_example_and_last_edit_lifetime():
+    client = TestClient(create_app())
+    assert client.get("/api/figures").json()["figures"] == []
+    example = client.post("/api/example").json()
+    assert client.post("/api/example").json()["id"] == example["id"]
+
+    def current():
+        return client.get("/api/result", params={"figure": example["id"]}).json()
+
+    def edit(command):
+        return client.post(
+            "/api/commands", json={"figureId": example["id"], "command": command}
+        ).json()
+
+    initial = current()
+    assert not initial["history"]["canUndo"]
+    root = initial["scene"]["root"]
+    old_width = root["components"]["layout"]["width"]
+    change = {
+        "type": "set",
+        "nodeId": root["id"],
+        "component": "layout",
+        "property": "width",
+    }
+    changed = edit({**change, "value": 7, "baseRevision": initial["revision"]})[
+        "result"
+    ]
+    assert current()["history"]["canUndo"]
+    assert not edit({**change, "value": -1, "baseRevision": changed["revision"]})["ok"]
+    assert not edit({"type": "undo", "baseRevision": initial["revision"]})["ok"]
+    restored = edit({"type": "undo", "baseRevision": changed["revision"]})["result"]
+    assert restored["revision"] > changed["revision"]
+    assert restored["scene"]["root"]["components"]["layout"]["width"] == old_width
+    assert not restored["history"]["canUndo"]

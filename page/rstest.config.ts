@@ -1,17 +1,9 @@
-import path from "node:path";
+import { pluginReact } from "@rsbuild/plugin-react";
 import { defineConfig } from "@rstest/core";
 
-const root = import.meta.dirname;
-
 export default defineConfig({
+  pool: { maxWorkers: 4 },
+  plugins: [pluginReact()],
+  testEnvironment: "happy-dom",
   include: ["tests/**/?(*.){test,spec}.?(c|m)[jt]s?(x)"],
-  resolve: {
-    alias: {
-      "@": path.resolve(root, "./src"),
-      "@molcrafts/molplot/semantic": path.resolve(
-        root,
-        "../core/src/semantic/generated.ts",
-      ),
-    },
-  },
 });

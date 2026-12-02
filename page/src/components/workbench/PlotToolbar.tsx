@@ -1,126 +1,239 @@
 import {
+  Button,
+  Caption1,
+  Dialog,
+  DialogActions,
+  DialogBody,
+  DialogContent,
+  DialogSurface,
+  DialogTitle,
+  DialogTrigger,
+  Menu,
+  MenuItem,
+  MenuList,
+  MenuPopover,
+  MenuTrigger,
+  ToggleButton,
+  Toolbar,
+  ToolbarButton,
+  ToolbarDivider,
+  Tooltip,
+} from "@fluentui/react-components";
+import {
   ArrowAutofitContentRegular,
   ArrowDownloadRegular,
   ArrowRedoRegular,
+  ArrowResetRegular,
+  ArrowSyncRegular,
   ArrowUndoRegular,
   FolderOpenRegular,
   GridRegular,
+  MoreHorizontalRegular,
   SaveRegular,
 } from "@fluentui/react-icons";
-import type { HistoryAction } from "@molcrafts/molplot/semantic";
-import {
-  Button,
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuTrigger,
-  Tooltip,
-  TooltipContent,
-  TooltipTrigger,
-} from "@molcrafts/ui";
-import { type JSX, useRef } from "react";
-import { IconButton } from "@/components/ui/icon-button";
-import type { ExportFormat, HostResult } from "@/lib/host";
-
+import type { ReactNode } from "react";
+import type { ColorPreference } from "@/hooks/useColorMode";
+import { EXPORT_FORMATS, type ExportFormat } from "@/lib/host";
+import { useCommandStyles } from "./command-styles";
+import { ThemeMenu } from "./ThemeMenu";
 export function PlotToolbar({
+  panelControls,
+  figureTitle,
+  hasFigure,
+  onOpen,
+  onReconnect,
+  onSave,
+  formats,
+  onRedo,
+  canRedo,
+  onUndo,
+  onRestore,
+  canRestore,
+  canUndo,
   grid,
   onToggleGrid,
   onFit,
   onExport,
-  formats,
-  onOpen,
-  onSave,
-  history,
-  onHistory,
+  preference,
+  onChooseMode,
 }: {
-  formats: readonly ExportFormat[];
-  onOpen: (file: File) => void;
+  panelControls: ReactNode;
+  figureTitle: string;
+  hasFigure: boolean;
+  onOpen: () => void;
+  onReconnect?: () => void;
   onSave?: () => void;
-  history?: HostResult["history"];
-  onHistory: (action: HistoryAction) => void;
+  formats: readonly ExportFormat[];
+  onRedo: () => void;
+  canRedo: boolean;
+  onUndo: () => void;
+  onRestore: () => void;
+  canUndo: boolean;
+  canRestore: boolean;
   grid: boolean;
   onToggleGrid: () => void;
   onFit: () => void;
-  onExport: (fmt: ExportFormat) => void;
-}): JSX.Element {
-  const fileInput = useRef<HTMLInputElement>(null);
+  onExport: (format: ExportFormat) => void;
+  preference: ColorPreference;
+  onChooseMode: (mode: ColorPreference) => void;
+}) {
+  const styles = useCommandStyles();
   return (
-    <>
-      <input
-        hidden
-        ref={fileInput}
-        type="file"
-        aria-label="Vega-Lite file"
-        accept=".json,application/json"
-        onChange={(event) => {
-          const file = event.target.files?.[0];
-          if (file) onOpen(file);
-          event.target.value = "";
-        }}
-      />
-      <IconButton
-        icon={<FolderOpenRegular />}
-        label="Open Vega-Lite file"
-        onClick={() => fileInput.current?.click()}
-      />
-      {onSave && (
-        <IconButton
+    <Toolbar
+      className={styles.commands}
+      size="small"
+      aria-label="Figure commands"
+    >
+      <ToolbarDivider className={styles.wide} />
+      {onReconnect && (
+        <Tooltip content="Reconnect to host" relationship="label">
+          <ToolbarButton
+            aria-label="Reconnect to host"
+            icon={<ArrowSyncRegular />}
+            onClick={onReconnect}
+          />
+        </Tooltip>
+      )}
+      <Menu>
+        <Tooltip content="More figure commands" relationship="label">
+          <MenuTrigger disableButtonEnhancement>
+            <ToolbarButton
+              className={styles.compact}
+              aria-label="More figure commands"
+              icon={<MoreHorizontalRegular />}
+            />
+          </MenuTrigger>
+        </Tooltip>
+        <MenuPopover>
+          <MenuList>
+            <MenuItem onClick={onOpen}>Open Vega-Lite file</MenuItem>
+            <MenuItem disabled={!onSave} onClick={onSave}>
+              Save editable figure
+            </MenuItem>
+            <MenuItem disabled={!canRedo} onClick={onRedo}>
+              Redo
+            </MenuItem>
+          </MenuList>
+        </MenuPopover>
+      </Menu>
+      <Tooltip content="Open Vega-Lite file" relationship="label">
+        <ToolbarButton
+          className={styles.wide}
+          aria-label="Open Vega-Lite file"
+          icon={<FolderOpenRegular />}
+          onClick={onOpen}
+        />
+      </Tooltip>
+      <Tooltip content="Save editable figure" relationship="label">
+        <ToolbarButton
+          className={styles.wide}
+          aria-label="Save editable figure"
           icon={<SaveRegular />}
-          label="Save editable figure"
+          disabled={!onSave}
           onClick={onSave}
         />
-      )}
-      {history && (
-        <>
-          <IconButton
-            icon={<ArrowUndoRegular />}
-            label="Undo"
-            disabled={!history.canUndo}
-            onClick={() => onHistory("undo")}
-          />
-          <IconButton
-            icon={<ArrowRedoRegular />}
-            label="Redo"
-            disabled={!history.canRedo}
-            onClick={() => onHistory("redo")}
-          />
-        </>
-      )}
-      <IconButton
-        icon={<ArrowAutofitContentRegular />}
-        label="Fit canvas"
-        onClick={onFit}
-      />
-      <IconButton
-        icon={<GridRegular />}
-        label="Canvas grid"
-        selected={grid}
-        onClick={onToggleGrid}
-      />
-      <DropdownMenu>
-        <Tooltip>
-          <TooltipTrigger asChild>
-            <DropdownMenuTrigger asChild>
-              <Button
-                variant="ghost"
-                size="icon-sm"
-                aria-label="Export"
-                className="size-control-compact border-0 shadow-none [&_svg]:size-4"
-              >
-                <ArrowDownloadRegular />
-              </Button>
-            </DropdownMenuTrigger>
-          </TooltipTrigger>
-          <TooltipContent>Export</TooltipContent>
+      </Tooltip>
+      <ToolbarDivider className={styles.wide} />
+      <Tooltip content="Undo last edit" relationship="label">
+        <ToolbarButton
+          aria-label="Undo last edit"
+          disabledFocusable={!canUndo}
+          disabled={!canUndo}
+          icon={<ArrowUndoRegular />}
+          onClick={onUndo}
+        />
+      </Tooltip>
+      <Tooltip content="Redo" relationship="label">
+        <ToolbarButton
+          className={styles.wide}
+          aria-label="Redo"
+          icon={<ArrowRedoRegular />}
+          disabled={!canRedo}
+          onClick={onRedo}
+        />
+      </Tooltip>
+      <Dialog modalType="alert">
+        <Tooltip content="Restore script style" relationship="label">
+          <DialogTrigger disableButtonEnhancement>
+            <ToolbarButton
+              aria-label="Restore script style"
+              disabledFocusable={!canRestore}
+              disabled={!canRestore}
+              icon={<ArrowResetRegular />}
+            />
+          </DialogTrigger>
         </Tooltip>
-        <DropdownMenuContent align="end">
-          {formats.map((fmt) => (
-            <DropdownMenuItem key={fmt} onSelect={() => onExport(fmt)}>
-              {fmt.toUpperCase()}
-            </DropdownMenuItem>
-          ))}
-        </DropdownMenuContent>
-      </DropdownMenu>
-    </>
+        <DialogSurface>
+          <DialogBody>
+            <DialogTitle>Restore script style?</DialogTitle>
+            <DialogContent>
+              Rerun the figure script to restore its original appearance.
+            </DialogContent>
+            <DialogActions>
+              <DialogTrigger disableButtonEnhancement>
+                <Button>Cancel</Button>
+              </DialogTrigger>
+              <DialogTrigger disableButtonEnhancement>
+                <Button appearance="primary" onClick={onRestore}>
+                  Restore script style
+                </Button>
+              </DialogTrigger>
+            </DialogActions>
+          </DialogBody>
+        </DialogSurface>
+      </Dialog>
+      <Caption1 className={styles.title}>{figureTitle}</Caption1>
+      <span className={styles.grow} />
+      <Tooltip content="Canvas grid" relationship="label">
+        <ToggleButton
+          size="small"
+          appearance="subtle"
+          aria-label="Canvas grid"
+          icon={<GridRegular />}
+          disabled={!hasFigure}
+          checked={grid}
+          onClick={onToggleGrid}
+        />
+      </Tooltip>
+      <Tooltip content="Fit canvas (F)" relationship="label">
+        <ToolbarButton
+          disabledFocusable={!hasFigure}
+          disabled={!hasFigure}
+          aria-label="Fit canvas (F)"
+          aria-keyshortcuts="f"
+          icon={<ArrowAutofitContentRegular />}
+          onClick={onFit}
+        />
+      </Tooltip>
+      <ToolbarDivider className={styles.wide} />
+      {panelControls}
+      <ToolbarDivider className={styles.wide} />
+      <ThemeMenu preference={preference} onChooseMode={onChooseMode} />
+      <Menu>
+        <Tooltip content="Export" relationship="label">
+          <MenuTrigger disableButtonEnhancement>
+            <ToolbarButton
+              disabledFocusable={!hasFigure}
+              disabled={!hasFigure}
+              aria-label="Export"
+              icon={<ArrowDownloadRegular />}
+            />
+          </MenuTrigger>
+        </Tooltip>
+        <MenuPopover>
+          <MenuList>
+            {EXPORT_FORMATS.map((fmt) => (
+              <MenuItem
+                key={fmt}
+                disabled={!formats.includes(fmt)}
+                onClick={() => onExport(fmt)}
+              >
+                {fmt.toUpperCase()}
+              </MenuItem>
+            ))}
+          </MenuList>
+        </MenuPopover>
+      </Menu>
+    </Toolbar>
   );
 }

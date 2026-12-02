@@ -1,93 +1,103 @@
+import {
+  makeStyles,
+  Portal,
+  Toolbar,
+  tokens,
+} from "@fluentui/react-components";
 import type { BBox, Command, Node } from "@molcrafts/molplot/semantic";
-import { type RefObject, useLayoutEffect, useRef, useState } from "react";
-import { createPortal } from "react-dom";
+import { type RefObject, useEffect, useRef, useState } from "react";
 import { LineControls } from "@/components/workbench/LineControls";
-import { placeQuickMenu, quickMenuObstacles } from "@/lib/overlay";
+import { editArtist } from "@/lib/edits";
+import type { HostResult } from "@/lib/host";
+import { placeQuickMenu, quickMenuObstacles } from "@/lib/quick-menu";
 
 export function QuickMenu({
   node,
+  dpi,
   paperRef,
+  stageRef,
   anchor,
   onApply,
   paths,
   boxes,
 }: {
   node: Node;
-  paths: { id: string; points: readonly { x: number; y: number }[] }[];
+  dpi: number;
+  paths: NonNullable<HostResult["paths"]>;
   boxes: { id: string; role: string; box: BBox }[];
+  stageRef: RefObject<HTMLDivElement | null>;
   paperRef: RefObject<HTMLDivElement | null>;
   anchor: { x: number; y: number };
   onApply: (command: Omit<Command, "baseRevision">) => Promise<boolean>;
 }) {
+  const styles = useStyles();
   const ref = useRef<HTMLDivElement>(null);
   const [position, setPosition] = useState<{ x: number; y: number } | null>(
     null,
   );
   const [closed, setClosed] = useState(false);
-  useLayoutEffect(() => {
+  useEffect(() => {
     if (closed) return;
-    let previous = "";
+    const paperElement = paperRef.current;
+    const menuElement = ref.current;
+    const viewport = paperElement?.closest<HTMLElement>(
+      '[aria-label="Figure canvas"]',
+    );
+    const stage = stageRef.current;
+    if (!paperElement || !menuElement || !viewport || !stage) return;
     const sync = () => {
-      const paper = paperRef.current?.getBoundingClientRect();
-      const menu = ref.current?.getBoundingClientRect();
-      if (!paper || !menu) return;
+      const paper = paperElement.getBoundingClientRect();
+      const menu = menuElement.getBoundingClientRect();
       const at = {
         x: paper.left + anchor.x * paper.width,
         y: paper.top + anchor.y * paper.height,
       };
-      const key = `${paper.x},${paper.y},${paper.width},${paper.height},${menu.width},${menu.height},${window.innerWidth},${window.innerHeight}`;
-      if (previous === key) return;
-      previous = key;
       const frame = { x: paper.x, y: paper.y, w: paper.width, h: paper.height };
       const obstacles = quickMenuObstacles(paths, boxes, frame);
-      // Matplotlib tick labels are SVG glyph groups and are not separate scene nodes.
-      for (const text of paperRef.current?.querySelectorAll(
-        'svg [id^="text_"], svg text',
-      ) ?? []) {
-        const r = text.getBoundingClientRect();
+      // Matplotlib can emit text either as SVG text or as paths in a text group.
+      const keepClear: BBox[] = [];
+      for (const element of stage.querySelectorAll(
+        '[data-ruler], svg [id^="text_"], svg text',
+      )) {
+        const r = element.getBoundingClientRect();
         if (r.width && r.height)
-          obstacles.push({
+          keepClear.push({
             x: r.x - 4,
             y: r.y - 4,
             w: r.width + 8,
             h: r.height + 8,
           });
       }
-      const canvas = paperRef.current
-        ?.closest('[aria-label="Figure canvas"]')
-        ?.getBoundingClientRect();
-      const area = canvas
-        ? {
-            x: Math.max(0, canvas.x),
-            y: Math.max(0, canvas.y),
-            w:
-              Math.min(window.innerWidth, canvas.right) - Math.max(0, canvas.x),
-            h:
-              Math.min(window.innerHeight, canvas.bottom) -
-              Math.max(0, canvas.y),
-          }
-        : { w: window.innerWidth, h: window.innerHeight };
+      const canvas = stage.getBoundingClientRect();
+      const area = {
+        x: Math.max(0, canvas.left),
+        y: Math.max(0, canvas.top),
+        w: Math.min(window.innerWidth, canvas.right) - Math.max(0, canvas.left),
+        h:
+          Math.min(window.innerHeight, canvas.bottom) - Math.max(0, canvas.top),
+      };
       const next = placeQuickMenu(
         at,
         area,
         { w: menu.width, h: menu.height },
-        10,
+        keepClear,
         obstacles,
       );
       setPosition((current) =>
         current?.x === next?.x && current?.y === next?.y ? current : next,
       );
     };
-    // Follow pan, zoom, resizing and scrolling without scaling the controls themselves.
-    let frame = 0;
-    const follow = () => {
-      sync();
-      frame = requestAnimationFrame(follow);
-    };
-    follow();
+    sync();
+    const observer = new ResizeObserver(sync);
+    observer.observe(paperElement);
+    observer.observe(menuElement);
+    observer.observe(viewport);
+    window.addEventListener("scroll", sync, true);
+    window.addEventListener("resize", sync);
     const onEscape = (event: KeyboardEvent) => {
       if (event.key === "Escape") {
         event.stopPropagation();
+        if (ref.current?.contains(document.activeElement)) viewport.focus();
         setClosed(true);
       }
     };
@@ -101,31 +111,51 @@ export function QuickMenu({
     document.addEventListener("pointerdown", onOutside, true);
     document.addEventListener("keydown", onEscape);
     return () => {
-      cancelAnimationFrame(frame);
+      observer.disconnect();
+      window.removeEventListener("scroll", sync, true);
+      window.removeEventListener("resize", sync);
       document.removeEventListener("pointerdown", onOutside, true);
       document.removeEventListener("keydown", onEscape);
     };
-  }, [paperRef, anchor, closed, paths, boxes]);
+  }, [paperRef, stageRef, anchor, closed, paths, boxes]);
   if (closed) return null;
-  return createPortal(
-    <div
-      ref={ref}
-      data-quick-menu
-      role="toolbar"
-      aria-label="Quick line adjustments"
-      className="fixed z-50 flex max-w-[calc(100vw-20px)] items-center gap-2 overflow-x-auto rounded-md border border-border bg-popover p-1.5 shadow-overlay"
-      style={{
-        left: position?.x ?? 0,
-        top: position?.y ?? 0,
-        visibility: position ? "visible" : "hidden",
-      }}
-      onPointerDown={(event) => event.stopPropagation()}
-      onPointerMove={(event) => event.stopPropagation()}
-      onPointerUp={(event) => event.stopPropagation()}
-      onWheel={(event) => event.stopPropagation()}
-    >
-      <LineControls node={node} onApply={onApply} compact />
-    </div>,
-    document.body,
+  return (
+    <Portal>
+      <Toolbar
+        size="small"
+        ref={ref}
+        aria-label="Quick line adjustments"
+        className={styles.quick}
+        style={{
+          left: position?.x ?? 0,
+          top: position?.y ?? 0,
+          visibility: position ? "visible" : "hidden",
+        }}
+        onPointerDown={(event) => event.stopPropagation()}
+        onPointerMove={(event) => event.stopPropagation()}
+        onPointerUp={(event) => event.stopPropagation()}
+        onWheel={(event) => event.stopPropagation()}
+      >
+        <LineControls
+          dpi={dpi}
+          node={node}
+          onSet={editArtist(node.id, onApply)}
+          surface="quick"
+        />
+      </Toolbar>
+    </Portal>
   );
 }
+
+const useStyles = makeStyles({
+  quick: {
+    position: "fixed",
+    zIndex: 1,
+    maxWidth: "calc(100vw - 20px)",
+    gap: tokens.spacingHorizontalXXS,
+    backgroundColor: tokens.colorNeutralBackground1,
+    border: `${tokens.strokeWidthThin} solid ${tokens.colorNeutralStroke2}`,
+    borderRadius: tokens.borderRadiusMedium,
+    boxShadow: tokens.shadow8,
+  },
+});

@@ -5,7 +5,7 @@ drawing. In practice they are not: the web stack picks one palette and type,
 matplotlib another, and you restyle by hand before submission.
 
 MolPlot is one description of a chart that both surfaces honor. The browser
-draws it live; Python draws it for print. Colour, type, and grid come from the
+draws it live; Python draws it for print. Color, type, and grid come from the
 same [preset](preset.md).
 
 ```sh

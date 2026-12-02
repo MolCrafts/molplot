@@ -10,6 +10,7 @@ type Call =
 export function serveFigure(
   port: MessagePort,
   session: VegaFigureSession,
+  surfaceColor: () => string,
 ): () => void {
   const unsubscribe = session.subscribe(() =>
     port.postMessage({ changed: true }),
@@ -19,11 +20,18 @@ export function serveFigure(
       let value: unknown;
       switch (data.method) {
         case "read":
-          value = await session.read();
+          value = { ...(await session.read()), surfaceColor: surfaceColor() };
           break;
-        case "apply":
-          value = await session.apply(data.command, data.requestId);
+        case "apply": {
+          const reply = await session.apply(data.command, data.requestId);
+          value = reply.result
+            ? {
+                ...reply,
+                result: { ...reply.result, surfaceColor: surfaceColor() },
+              }
+            : reply;
           break;
+        }
         case "save":
           await session.save(data.revision);
           break;

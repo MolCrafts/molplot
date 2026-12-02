@@ -1,11 +1,3 @@
-/**
- * Display formats for the figure workbench.
- *
- * Size fields (pt, inches, bbox, opacity %) keep two decimal places.
- * Science fields (axis limits, ticks, data) use scientific notation when
- * the magnitude is large or small; otherwise two decimals.
- */
-
 export function formatSize(value: number): string {
   if (!Number.isFinite(value)) return "";
   if (Number.isInteger(value)) return String(value);
@@ -40,4 +32,12 @@ export function parseNumberList(text: string): number[] | null {
 export function parseStringList(text: string): string[] {
   if (!text.trim()) return [];
   return text.split(",").map((part) => part.trim());
+}
+
+export function isBold(weight: string | undefined): boolean {
+  return /bold/i.test(weight ?? "") || Number(weight) >= 600;
+}
+
+export function formatFigureSize(widthMm: number, heightMm: number) {
+  return `${Math.round(widthMm)} × ${Math.round(heightMm)} mm`;
 }

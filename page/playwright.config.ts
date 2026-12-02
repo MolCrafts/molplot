@@ -16,6 +16,6 @@ export default defineConfig({
     cwd: root,
     url: `http://127.0.0.1:${port}/api/figures`,
     reuseExistingServer: false,
-    timeout: 120_000,
+    timeout: 180_000,
   },
 });

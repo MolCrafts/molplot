@@ -1,5 +1,11 @@
 # Workbench
 
+The Fluent UI editor follows your system appearance. Use **Theme** in the figure toolbar to choose light or dark. Drag a divider or focus it and press an arrow key to resize the navigation or inspector. The editor restores the split when you reload. At narrow widths, the two panel buttons open drawers.
+
+Use **Undo last edit** to take back the latest change to the selected figure, including a preset change. Use **Redo** to reapply an undone change. A new edit starts a new history branch. **Restore script style** reruns that figure’s script after confirmation. Figure sizes are edited in millimeters, with the Matplotlib dimensions shown in inches. In an empty workbench, **Open** loads an editable kinetics plot from the Python host. In the browser-only editor it opens a Vega-Lite file. The copy button copies the command for serving a Python script.
+
+Click a curve for quick line adjustments. Right-click the canvas or press Shift+F10 with the canvas focused to open its navigation commands.
+
 Most analysis scripts already end in `plt.savefig`. The workbench is for the
 case where you want to inspect the live figure — move a legend, check a limit —
 and export from the window instead of from the script.
@@ -47,6 +53,8 @@ all groups start collapsed. **Advanced settings** contains **Data** and
 edits remain in memory while the server runs, including across browser reloads;
 restart the server to start a fresh workbench.
 
+Line widths are edited in points. The inspector, toolbar and quick line controls use the selected artist’s figure DPI. Edits keep their submission order for each figure, including when you switch figures. A rejected edit appears in the workbench error bar. A revision conflict refreshes the figure so you can review it before applying another edit.
+
 The **Presets and global style** group restyles the selected live figure. MolPlot presets are always
 available. scienceplots and seaborn are optional — install them in the same
 Python environment as the host, or the source stays disabled with an install
@@ -61,14 +69,14 @@ In this repo: `npm run example:kinetics`.
 
 For repository browser checks, install Chromium once with
 `npm exec -w page playwright install chromium`, then run `npm run test:e2e`.
-The checks use `python/.venv/bin/python` when available; set `MOLPLOT_PYTHON` to
-use another Python environment with MolPlot installed.
+The browser tests use port `18877` by default. Set `MOLPLOT_PORT` to use another port.
+Set `MOLPLOT_PYTHON` to choose a Python interpreter with MolPlot installed. The default search order is `python/.venv/bin/python`, `.venv/bin/python`, then `python3`.
 
 ### Open a Vega-Lite figure
 
 Choose **Open Vega-Lite file** in the toolbar and select a JSON spec. Open
-**Elements**, select a line layer, and use **Line colour** to change its stroke.
-The SVG export includes edits to that figure. A colour mapped to a data field
+**Elements**, select a line layer, and use **Line color** to change its stroke.
+The SVG export includes edits to that figure. A color mapped to a data field
 is read-only in the line controls.
 
 For a browser-only workbench in this repo, run `npm run dev` and open

@@ -40,11 +40,7 @@ describe("scene helpers", () => {
   });
 
   it("walks depth-first", () => {
-    expect(walk(root).map((item) => item.node.id)).toEqual([
-      "fig",
-      "s1",
-      "leg",
-    ]);
+    expect(walk(root).map((node) => node.id)).toEqual(["fig", "s1", "leg"]);
   });
 
   it("finds a nested node and its path", () => {
@@ -81,6 +77,6 @@ describe("scene helpers", () => {
 
   it("stems a python script path", () => {
     expect(scriptStem("/tmp/kinetics.py")).toBe("kinetics");
-    expect(scriptStem(undefined)).toBe("figure");
+    expect(scriptStem(null)).toBe("figure");
   });
 });

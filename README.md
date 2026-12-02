@@ -74,7 +74,7 @@ npm run build:presets    # regenerate preset artifacts from presets/*.json
 npm run build:schema     # regenerate editor types from schema/editor/model.json
 npm run build:docs-assets # compile <molplot-chart> from core/ → docs/assets/molplot
 npm run docs             # documentation site (source-built Web Component, not CDN)
-npm run dev              # figure workbench at localhost:3001 (proxy /api → :8765)
+npm run dev              # Fluent UI figure workbench at localhost:3001 (MOLPLOT_PORT overrides the port, /api proxies to :8765)
 npm run example:web      # Web Component playground at localhost:3000
 npm run example:kinetics # figure workbench (`examples/figures/kinetics.py`)
 npm run typecheck        # core + page + examples/web

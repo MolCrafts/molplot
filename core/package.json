@@ -37,16 +37,20 @@
     "release:check": "npm run build && npm run test && npm_config_cache=/tmp/npm-cache npm pack --dry-run"
   },
   "devDependencies": {
+    "@fluentui/svg-icons": "1.1.347",
+    "@molcrafts/ui": "file:../page/vendor/ui/molcrafts-ui-0.2.0-alpha.0.tgz",
     "@rsbuild/core": "^2.0.8",
     "@rslib/core": "^0.22.0",
     "@rstest/core": "^0.10.3",
     "typescript": "^6.0.3"
   },
   "dependencies": {
-    "@molcrafts/ui": "file:../vendor/ui/molcrafts-ui-0.1.0-alpha.1-workbench-125bf2d1.tgz",
-    "@molcrafts/ui-web-components": "file:../vendor/ui/molcrafts-ui-web-components-0.1.0-alpha.1-workbench.tgz",
-    "react": "^19.3.1",
-    "react-dom": "^19.3.1",
+    "@fluentui/react-components": "9.75.3",
+    "@fluentui/react-icons": "2.0.347",
+    "@fluentui/tokens": "1.0.0-alpha.25",
+    "@fluentui/web-components": "3.2.5",
+    "react": "^19.2.6",
+    "react-dom": "^19.2.6",
     "vega": "^6.3.1",
     "vega-embed": "^7.1.0",
     "vega-lite": "^6.4.3"

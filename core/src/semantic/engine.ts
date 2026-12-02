@@ -73,7 +73,7 @@ export function fail(
   requestId: string,
   code: ApplyError["code"],
   message: string,
-): ApplyResult {
+): { requestId: string; ok: false; error: ApplyError } {
   if (!ERROR_SET.has(code)) throw new Error(`unknown apply error ${code}`);
   return { requestId, ok: false, error: { code, message } };
 }

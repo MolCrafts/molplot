@@ -36,9 +36,9 @@ describe("series selection vertices", () => {
       i === 0 ? `M ${i} 0` : `L ${i} 0`,
     ).join(" ");
     const verts = pathVertices(d);
-    expect(sampleAnchors(verts, 16)).toHaveLength(16);
-    expect(sampleAnchors(verts, 16)[0]).toEqual(verts[0]);
-    expect(sampleAnchors(verts, 16).at(-1)).toEqual(verts.at(-1));
+    expect(sampleAnchors(verts)).toHaveLength(16);
+    expect(sampleAnchors(verts)[0]).toEqual(verts[0]);
+    expect(sampleAnchors(verts).at(-1)).toEqual(verts.at(-1));
   });
 });
 
@@ -49,14 +49,14 @@ describe("sampleAnchors", () => {
       { x: 1, y: 1 },
       { x: 2, y: 0 },
     ];
-    expect(sampleAnchors(points, 16)).toEqual(points);
+    expect(sampleAnchors(points)).toEqual(points);
   });
 
   it("keeps endpoints when thinning", () => {
     const points = Array.from({ length: 21 }, (_, i) => ({ x: i, y: 0 }));
-    const sampled = sampleAnchors(points, 5);
+    const sampled = sampleAnchors(points);
     expect(sampled[0]).toEqual({ x: 0, y: 0 });
     expect(sampled[sampled.length - 1]).toEqual({ x: 20, y: 0 });
-    expect(sampled).toHaveLength(5);
+    expect(sampled).toHaveLength(16);
   });
 });

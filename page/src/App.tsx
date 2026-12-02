@@ -1,55 +1,99 @@
+import {
+  FluentProvider,
+  makeStyles,
+  Spinner,
+  tokens,
+} from "@fluentui/react-components";
 import type { JSX } from "react";
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useLayoutEffect, useRef, useState } from "react";
 import { WorkbenchShell } from "@/components/blocks/workbench-shell";
 import { DataPanel, type DatumRef } from "@/components/workbench/DataPanel";
+import { EmptyState } from "@/components/workbench/EmptyState";
 import { FigureCanvas } from "@/components/workbench/FigureCanvas";
 import { FormatToolbar } from "@/components/workbench/FormatToolbar";
 import { Inspector } from "@/components/workbench/Inspector";
 import { LeftRail, type LeftTab } from "@/components/workbench/LeftRail";
 import { PlotToolbar } from "@/components/workbench/PlotToolbar";
+import {
+  figureFailureMessage,
+  WorkbenchError,
+} from "@/components/workbench/WorkbenchError";
+import { useColorMode } from "@/hooks/useColorMode";
 import { useHostSession } from "@/hooks/useHostSession";
 import type { FigureSelection, WorkbenchObserver } from "@/lib/host";
-import { INLINE_PANEL_BREAKPOINT } from "@/lib/layout";
 import { defaultSelection, findNode, nodePath } from "@/lib/scene";
 
+import { useDocumentTheme } from "@/styles/useDocumentTheme";
+
+const useStyles = makeStyles({
+  canvasStatus: {
+    height: "100%",
+    boxSizing: "border-box",
+    display: "grid",
+    placeContent: "center",
+    textAlign: "center",
+    padding: tokens.spacingHorizontalL,
+    backgroundColor: tokens.colorNeutralBackground3,
+    color: tokens.colorNeutralForeground2,
+  },
+});
 export function App({
   initialFigure,
 }: {
   initialFigure?: import("../../core/src/figure_session").VegaFigureSession;
 }): JSX.Element {
+  const mode = useColorMode();
+  const theme = useDocumentTheme(mode.dark);
+  const styles = useStyles();
+
   const session = useHostSession(initialFigure);
-  const [selectedId, setSelectedId] = useState<string | null>(null);
+  function chooseFile() {
+    const picker = document.createElement("input");
+    picker.type = "file";
+    picker.accept = ".json,application/json";
+    picker.onchange = () => {
+      const selected = picker.files?.[0];
+      if (selected) void session.openFile(selected);
+    };
+    picker.click();
+  }
+  const useFile = session.localOnly || session.readonly;
+  const [selection, setSelection] = useState<{
+    figureId: string | null;
+    id: string | null;
+  }>();
+  const setSelectedId = (id: string | null) =>
+    setSelection({ figureId: session.figureId, id });
   const [leftTab, setLeftTab] = useState<LeftTab>("figures");
-  const [leftOpen, setLeftOpen] = useState(
-    () =>
-      typeof window === "undefined" ||
-      window.innerWidth >= INLINE_PANEL_BREAKPOINT,
-  );
-  const [rightOpen, setRightOpen] = useState(
-    () =>
-      typeof window === "undefined" ||
-      window.innerWidth >= INLINE_PANEL_BREAKPOINT,
-  );
+  const [copyError, setCopyError] = useState<string | null>(null);
   const [grid, setGrid] = useState(false);
-  const [fitToken, setFitToken] = useState(0);
-  const [highlighted, setHighlighted] = useState<DatumRef | null>(null);
+  const fitRef = useRef<(() => void) | null>(null);
+  const [highlight, setHighlight] = useState<{
+    figureId: string | null;
+    point: DatumRef | null;
+  }>();
+  const highlighted =
+    highlight?.figureId === session.figureId ? highlight.point : null;
+  const setHighlighted = (point: DatumRef | null) =>
+    setHighlight({ figureId: session.figureId, point });
   const scene = session.result?.scene;
 
-  useEffect(() => {
-    void session.figureId;
-    setSelectedId(null);
-    setHighlighted(null);
-  }, [session.figureId]);
-
-  useEffect(() => {
-    if (!scene) return;
-    setSelectedId((current) => {
-      if (current && findNode(scene.root, current)) return current;
-      return defaultSelection(scene.root);
-    });
-  }, [scene]);
+  const selectedId =
+    scene &&
+    selection?.figureId === session.figureId &&
+    (selection.id === null || findNode(scene.root, selection.id))
+      ? selection.id
+      : scene
+        ? defaultSelection(scene.root)
+        : null;
 
   const { result, figureId, readonly, applyRequest } = session;
+  const openDataFigure =
+    result?.scene.engineId === "vega"
+      ? chooseFile
+      : readonly
+        ? undefined
+        : session.showExample;
   const observed = useRef<FigureSelection | null>(null);
   const apply = useRef(applyRequest);
   useLayoutEffect(() => {
@@ -97,112 +141,163 @@ export function App({
   }, [result, figureId, readonly, selectedId, applyRequest]);
 
   return (
-    <div className="h-full w-full">
+    <FluentProvider theme={theme}>
       <WorkbenchShell
-        product="MolPlot"
-        version={
-          session.figures.find((figure) => figure.id === session.figureId)
-            ?.title ?? "Figure workbench"
-        }
-        logo={
-          <span
-            aria-hidden
-            className="flex size-6 items-center justify-center text-[24px] leading-none font-semibold text-accent"
-          >
-            ∿
-          </span>
-        }
         ribbon={
-          !readonly && (
-            <FormatToolbar
-              key={session.figureId}
-              node={
-                scene && selectedId
-                  ? findNode(scene.root, selectedId)
-                  : undefined
-              }
-              onApply={session.apply}
-            />
-          )
-        }
-        toolbar={
-          <PlotToolbar
-            grid={grid}
-            onToggleGrid={() => setGrid((value) => !value)}
-            onFit={() => setFitToken((value) => value + 1)}
-            onExport={session.download}
-            formats={session.formats}
-            onOpen={session.openFile}
-            onSave={session.save}
-            history={readonly ? undefined : session.result?.history}
-            onHistory={(type) => void session.apply({ type })}
+          <FormatToolbar
+            result={result}
+            key={figureId}
+            node={
+              scene && selectedId ? findNode(scene.root, selectedId) : undefined
+            }
+            readonly={readonly}
+            onApply={session.active?.apply}
           />
         }
+        notice={
+          <>
+            {session.catalogError ? (
+              <WorkbenchError
+                message="The workbench lost its connection to the figure host."
+                detail={session.catalogError}
+              />
+            ) : (
+              session.failures.map((f) => (
+                <WorkbenchError
+                  key={JSON.stringify(f)}
+                  message={figureFailureMessage(f.operation, f.title)}
+                  detail={f.detail}
+                  onDismiss={() => session.dismissFailure(f)}
+                />
+              ))
+            )}
+            {copyError && (
+              <WorkbenchError
+                message="Could not copy the command."
+                detail={copyError}
+                onDismiss={() => setCopyError(null)}
+              />
+            )}
+            {session.fileError && (
+              <WorkbenchError
+                message={session.fileError.message}
+                detail={session.fileError.detail}
+                onDismiss={session.dismissFileError}
+              />
+            )}
+            {session.exampleError && (
+              <WorkbenchError
+                message="Could not open the example figure."
+                detail={session.exampleError}
+                onDismiss={session.dismissExampleError}
+              />
+            )}
+          </>
+        }
+        toolbar={(panelControls) => (
+          <PlotToolbar
+            panelControls={panelControls}
+            figureTitle={
+              session.figures.find((f) => f.id === figureId)?.title ?? ""
+            }
+            onReconnect={session.catalogError ? session.reconnect : undefined}
+            onOpen={chooseFile}
+            onSave={session.save}
+            formats={session.active?.transport.formats ?? []}
+            canUndo={!readonly && Boolean(session.result?.history?.canUndo)}
+            canRedo={!readonly && Boolean(session.result?.history?.canRedo)}
+            onRedo={() => session.active?.apply({ type: "redo" })}
+            onUndo={() => session.active?.apply({ type: "undo" })}
+            canRestore={
+              !readonly &&
+              Boolean(session.result?.style && session.result.script)
+            }
+            onRestore={() =>
+              session.active?.apply({
+                type: "style",
+                source: "script",
+                name: "script",
+              })
+            }
+            hasFigure={Boolean(session.result)}
+            preference={mode.preference}
+            onChooseMode={mode.choose}
+            grid={grid}
+            onToggleGrid={() => setGrid((value) => !value)}
+            onFit={() => fitRef.current?.()}
+            onExport={session.download}
+          />
+        )}
         left={
           <LeftRail
             tab={leftTab}
             onTabChange={setLeftTab}
             result={session.result}
             selectedId={selectedId}
-            figures={session.figures}
+            figures={session.catalogError ? [] : session.figures}
             figureId={session.figureId}
             onSelectFigure={session.selectFigure}
             onSelect={setSelectedId}
           />
         }
         right={
-          readonly ? (
-            <DataPanel
-              result={result}
-              selectedId={selectedId}
-              highlighted={highlighted}
-              onSelect={setSelectedId}
-              onHighlight={setHighlighted}
-            />
-          ) : (
-            <Inspector
-              key={`${session.figureId}-${selectedId}`}
+          session.active && session.result ? (
+            readonly ? (
+              <DataPanel
+                result={session.result}
+                selectedId={selectedId}
+                highlighted={highlighted}
+                onSelect={setSelectedId}
+                onHighlight={setHighlighted}
+                onExample={openDataFigure}
+              />
+            ) : (
+              <Inspector
+                onExample={openDataFigure}
+                key={session.figureId}
+                result={session.result}
+                selectedId={selectedId}
+                onApply={session.active.apply}
+                highlighted={highlighted}
+                onHighlight={setHighlighted}
+                onSelect={setSelectedId}
+                applying={session.status === "applying"}
+              />
+            )
+          ) : session.failures.length ? (
+            <EmptyState compact heading="Nothing selected" />
+          ) : null
+        }
+        canvas={
+          session.active && session.result ? (
+            <FigureCanvas
+              readonly={readonly}
+              key={session.figureId}
               result={session.result}
               selectedId={selectedId}
-              onApply={session.apply}
               highlighted={highlighted}
-              onHighlight={setHighlighted}
+              grid={grid}
+              fitRef={fitRef}
               onSelect={setSelectedId}
-              onApplyStyle={session.applyStyle}
+              onApply={session.active.apply}
               applying={session.status === "applying"}
-              error={session.error}
             />
+          ) : (
+            <div className={styles.canvasStatus}>
+              {session.status === "loading" ? (
+                <Spinner label="Loading figure…" />
+              ) : !session.catalogError && !session.figures.length ? (
+                <EmptyState
+                  heading="No figures"
+                  onCopyError={setCopyError}
+                  action="Open"
+                  onAction={useFile ? chooseFile : session.showExample}
+                />
+              ) : null}
+            </div>
           )
         }
-        leftOpen={leftOpen}
-        rightOpen={rightOpen}
-        onLeftOpenChange={setLeftOpen}
-        onRightOpenChange={setRightOpen}
-        canvas={
-          <FigureCanvas
-            readonly={readonly}
-            key={session.figureId}
-            result={session.result}
-            selectedId={selectedId}
-            highlighted={highlighted}
-            grid={grid}
-            fitToken={fitToken}
-            onSelect={setSelectedId}
-            onApply={session.apply}
-            onMove={(nodeId, bbox) => {
-              void session.apply({
-                type: "set",
-                nodeId,
-                component: "geometry",
-                property: "bbox",
-                value: bbox,
-              });
-            }}
-            status={session.status}
-            error={session.error}
-          />
-        }
       />
-    </div>
+    </FluentProvider>
   );
 }

@@ -1,31 +1,29 @@
-/** Matplotlib default canvas DPI. Scene stroke.width is stored in px. */
-export const MPL_DPI = 100;
+export const MM_PER_INCH = 25.4;
 
-export function pxToPt(px: number): number {
-  return (px * 72) / MPL_DPI;
+export function pxToPt(px: number, dpi: number): number {
+  return (px * 72) / dpi;
 }
 
-export function ptToPx(pt: number): number {
-  return (pt * MPL_DPI) / 72;
+export function ptToPx(pt: number, dpi: number): number {
+  return (pt * dpi) / 72;
 }
 
-export const DASHED_PX = [6, 4];
-export const DOTTED_PX = [1.5, 2.5];
-export const DASHDOT_PX = [6, 3, 1.5, 3];
+export const LINE_STYLES = ["solid", "dashed", "dotted", "dashdot"] as const;
+export type LineStyleId = (typeof LINE_STYLES)[number];
 
-export type LineStyleId = "solid" | "dashed" | "dotted" | "dashdot";
-
-export function dashForStyle(style: LineStyleId): number[] {
-  if (style === "dashed") return [...DASHED_PX];
-  if (style === "dotted") return [...DOTTED_PX];
-  if (style === "dashdot") return [...DASHDOT_PX];
-  return [];
+export function dashForStyle(style: LineStyleId, dpi: number): number[] {
+  // Stored in typographic points to keep the physical pattern independent of DPI.
+  const pattern = {
+    solid: [],
+    dashed: [4.32, 2.88],
+    dotted: [1.08, 1.8],
+    dashdot: [4.32, 2.16, 1.08, 2.16],
+  }[style];
+  return pattern.map((length) => ptToPx(length, dpi));
 }
 
 export function styleForDash(dash: readonly number[] | undefined): LineStyleId {
   if (!dash || dash.length === 0) return "solid";
-  const key = dash.join(",");
-  if (key === DOTTED_PX.join(",")) return "dotted";
-  if (key === DASHDOT_PX.join(",")) return "dashdot";
-  return "dashed";
+  if (dash.length === 4) return "dashdot";
+  return dash[0] < dash[1] ? "dotted" : "dashed";
 }

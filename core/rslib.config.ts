@@ -4,11 +4,14 @@ export default defineConfig({
   lib: [
     {
       format: "esm",
-      bundle: false,
+      bundle: true,
       dts: true,
       source: {
-        // Sources only (`tests/` lives outside; do not put `*.test.ts` under src/).
-        entry: { index: "./src/**" },
+        // Bundle the vendored preview into a lazy chunk for npm consumers.
+        entry: { index: "./src/index.ts" },
+      },
+      tools: {
+        rspack: { module: { parser: { javascript: { importMeta: false } } } },
       },
       output: {
         target: "web",

@@ -4,18 +4,22 @@ import type {
   PreviewAction,
   PreviewState,
 } from "@molcrafts/ui/preview";
-import { showImageExportDialog } from "@molcrafts/ui-web-components/image-export";
+import { dark, light } from "./brand";
+import { diagnosticText } from "./diagnostic-text";
 import {
   type ChartFacts,
   chartFacts,
   renderDataTable,
 } from "./element_preview";
+import { publicationPaper } from "./figure_paint";
 import type { VegaFigureSession } from "./figure_session";
-import type { PresetName } from "./preset";
-import { loadPreviewUi } from "./preview_ui";
+import { getPreset, type PresetName } from "./preset";
+
+import { productMarkUrl } from "./product-mark";
 import { RawChart, type RawChartConfig } from "./raw_chart";
 import { reportMolplotError } from "./report";
 import type { VegaLiteSpec } from "./specs";
+import { startupNotice, startupNoticeStyles } from "./startup-notice";
 import type { ThemeMode } from "./types";
 
 /**
@@ -49,6 +53,8 @@ import type { ThemeMode } from "./types";
  * from `@molcrafts/ui` (React, in a shadow root): reset view, zoom, fullscreen, a data
  * table, and PNG / SVG export. Edit mode opens the shared figure workbench.
  */
+
+let nextCloseId = 0;
 
 export { reportMolplotError } from "./report";
 
@@ -116,9 +122,11 @@ const ELEMENT_STYLE_ID = "molplot-element-defaults";
  * is measured, and the chart grows on every resize.
  */
 export const ELEMENT_CSS = `
+${startupNoticeStyles(light, dark)}
 .molplot-chart__editor { width: min(94vw, 90rem); height: 88vh; padding: 0; border: 0; }
 .molplot-chart__editor[open] { display: flex; flex-direction: column; }
-.molplot-chart__editor > button { align-self: flex-end; margin: .25rem .5rem; }
+.molplot-chart__editor > fluent-button { align-self: flex-end; margin: .25rem .5rem; }
+.molplot-chart__editor > fluent-button svg {fill:currentColor}
 .molplot-chart__editor > iframe { border: 0; flex: 1; width: 100%; }
 :where([data-molplot-chart]) {
   display: block;
@@ -133,20 +141,28 @@ export const ELEMENT_CSS = `
 [data-molplot-chart] {
   position: relative;
 }
+[data-molplot-chart]:fullscreen { background:var(--colorNeutralBackground1); }
 [data-molplot-chart] > .molplot-chart__frame {
   position: absolute;
   inset: var(--molplot-pad, 0);
   display: flex;
   flex-direction: column;
+  border:var(--strokeWidthThin) solid var(--colorNeutralStroke2);border-radius:var(--borderRadiusLarge);overflow:hidden;
   min-width: 0;
   min-height: 0;
 }
 [data-molplot-chart] > .molplot-chart__frame > .molplot-chart__header {
-  min-height: var(--spacing-toolbar-compact, 2.5rem);
+  flex: 0 0 40px;
+  min-height:0;
+  display:grid;
+  align-content:center;
+  min-width:0;
 }
 [data-molplot-chart] > .molplot-chart__frame > .molplot-chart__surface {
   position: relative;
   flex: 1 1 0;
+  background-color:${publicationPaper};
+  color:${getPreset().modes.light.foreground};
   min-width: 0;
   min-height: 0;
   overflow: hidden;
@@ -155,18 +171,18 @@ export const ELEMENT_CSS = `
   position: absolute;
   inset: 0;
   overflow: auto;
-  background: var(--surface, #fff);
-  color: var(--foreground, #242424);
-  font: 400 var(--text-label, 12px) / var(--text-label--line-height, 16px) var(--font-sans, system-ui, sans-serif);
+  background: var(--colorNeutralBackground1);
+  color: var(--colorNeutralForeground1);
+  font: var(--fontWeightRegular) var(--fontSizeBase200) / var(--lineHeightBase200) var(--fontFamilyBase);
 }
 [data-molplot-chart] .molplot-chart__table[hidden] { display: none; }
 [data-molplot-chart] .molplot-chart__surface > .molplot-chart__notice {
   position: absolute;
   inset: 0;
-  pointer-events: none;
+  pointer-events: auto;
 }
 [data-molplot-chart] .molplot-chart__notice[hidden] { display: none; }
-[data-molplot-chart] .molplot-chart__table:focus-visible { outline: 2px solid var(--ring, #000); outline-offset: -2px; }
+[data-molplot-chart] .molplot-chart__table:focus-visible { outline: 2px solid var(--colorStrokeFocus2); outline-offset: -2px; }
 [data-molplot-chart] .molplot-chart__table table { width: 100%; border-collapse: collapse; }
 /* The header already names the figure; the caption is for screen readers. */
 [data-molplot-chart] .molplot-chart__table caption {
@@ -180,18 +196,18 @@ export const ELEMENT_CSS = `
 [data-molplot-chart] .molplot-chart__table th,
 [data-molplot-chart] .molplot-chart__table td {
   padding: 0.375rem 0.75rem;
-  border-bottom: 1px solid var(--border, #e0e0e0);
+  border-bottom: 1px solid var(--colorNeutralStroke2);
   text-align: left;
   white-space: nowrap;
 }
 [data-molplot-chart] .molplot-chart__table thead th {
   position: sticky;
   top: 0;
-  background: var(--background, #fafafa);
-  font-weight: var(--font-weight-semibold, 600);
+  background: var(--colorNeutralBackground2);
+  font-weight: var(--fontWeightSemibold);
 }
 [data-molplot-chart] .molplot-chart__table [data-numeric] { text-align: right; font-variant-numeric: tabular-nums; }
-[data-molplot-chart] .molplot-chart__table tbody th { font-weight: var(--font-weight-normal, 400); }
+[data-molplot-chart] .molplot-chart__table tbody th { font-weight: var(--fontWeightRegular); }
 [data-molplot-chart] .molplot-chart__surface > .molplot-chart__embed {
   position: absolute;
   inset: 0;
@@ -240,6 +256,7 @@ export function defineMolplotChart(tag = "molplot-chart"): void {
 
     connectedCallback(): void {
       this.setAttribute("data-molplot-chart", "");
+      this.style.colorScheme = this.headerTheme();
       // Theme embeds-guard may have stamped a load-failure banner before
       // this element upgraded. Drop it so a working chart is not covered.
       this.removeAttribute("data-molcrafts-embed-error");
@@ -249,16 +266,26 @@ export function defineMolplotChart(tag = "molplot-chart"): void {
         box.remove();
       }
       this.applySizing();
+      this.themeObserver.observe(document.documentElement, {
+        attributes: true,
+        attributeFilter: ["class"],
+      });
       this.mount();
     }
 
     disconnectedCallback(): void {
+      this.themeObserver.disconnect();
       this.teardown();
     }
 
     attributeChangedCallback(name: string): void {
       if (name === "width" || name === "aspect") this.applySizing();
-      if (!this.isConnected || !this.chart) return;
+      if (!this.isConnected || !this.frame) return;
+      if (!this.chart) {
+        this.teardown();
+        this.mount();
+        return;
+      }
       if (name === "width") return;
       if (name === "mode") {
         this.access.abort();
@@ -267,7 +294,10 @@ export function defineMolplotChart(tag = "molplot-chart"): void {
         this.remountHeader();
         return;
       }
-      if (name === "theme") this.remountHeader();
+      if (name === "theme") {
+        this.syncTheme();
+        return;
+      }
       if (name === "label" && this.chart.renderedSpec) {
         this.refreshFacts(this.chart.renderedSpec);
         return;
@@ -329,7 +359,7 @@ export function defineMolplotChart(tag = "molplot-chart"): void {
       const parsed = readSpec(this);
       this.facts = parsed.spec
         ? chartFacts(parsed.spec, this.getAttribute("label") ?? undefined)
-        : {};
+        : { title: this.getAttribute("label") ?? undefined };
       void this.mountHeader(header, notice);
       if (!parsed.spec) {
         const message =
@@ -365,7 +395,7 @@ export function defineMolplotChart(tag = "molplot-chart"): void {
       return {
         spec,
         preset: (this.getAttribute("preset") as PresetName | null) ?? undefined,
-        theme: parseTheme(this.getAttribute("theme")),
+        theme: "light",
         interactive: parseInteractive(this.getAttribute("interactive")),
         aspectRatio: parseAspect(this.getAttribute("aspect")),
       };
@@ -393,24 +423,64 @@ export function defineMolplotChart(tag = "molplot-chart"): void {
     private readonly onFullscreen = (): void => this.refreshHeader();
 
     /** `theme="light"|"dark"` pins the header; `auto` follows `.dark`. */
-    private headerTheme(): "light" | "dark" | undefined {
+    private headerTheme(): "light" | "dark" {
       const theme = parseTheme(this.getAttribute("theme"));
-      return theme === "auto" ? undefined : theme;
+      return theme === "auto"
+        ? document.documentElement.classList.contains("dark")
+          ? "dark"
+          : "light"
+        : theme;
     }
 
+    private applyNativeTheme?: typeof import("./preview_ui").themeChartHost;
+    private syncTheme = (): void => {
+      const mode = this.headerTheme();
+      this.style.colorScheme = mode;
+      this.applyNativeTheme?.(this, mode === "dark");
+      this.header?.setTheme(mode);
+      this.notice?.setTheme(mode);
+    };
+    private themeObserver = new MutationObserver(this.syncTheme);
+    private chooseSource(): void {
+      const input = document.createElement("input");
+      input.type = "file";
+      input.accept = ".json,application/json";
+      input.onchange = async () => {
+        const file = input.files?.[0];
+        if (!file) return;
+        try {
+          const text = await file.text();
+          if (!this.isConnected) return;
+          const source = this.querySelector('script[type="application/json"]');
+          if (source) {
+            source.textContent = text;
+            this.teardown();
+            this.mount();
+          } else this.setAttribute("spec", text);
+        } catch (error) {
+          this.fail(error, "open chart file", `Could not open ${file.name}.`);
+        }
+      };
+      input.click();
+    }
     private setState(state: PreviewState): void {
       this.state = state;
       // Actions depend on readiness (export needs a drawn chart).
-      this.header?.update({ state, actions: this.actions() });
+      this.header?.update({
+        actions: this.actions(),
+        meta: state.kind === "error" ? undefined : this.facts.meta,
+      });
       this.notice?.update(state);
     }
 
-    private fail(cause: unknown, scope: string): void {
+    private fail(cause: unknown, scope: string, message?: string): void {
       const error = reportMolplotError(scope, cause, this);
-      this.dataset.state = "error";
+      if (!message) this.dataset.state = "error";
       this.setState({
         kind: "error",
-        message: `Could not draw the chart: ${error.message}`,
+        message:
+          message ?? `Could not display ${this.facts.title ?? "the chart"}.`,
+        detail: error.message,
       });
       this.dispatchEvent(
         new CustomEvent("molplot:error", {
@@ -421,19 +491,44 @@ export function defineMolplotChart(tag = "molplot-chart"): void {
       );
     }
 
+    private async chartCommand(
+      operation: string,
+      command: () => Promise<void>,
+    ) {
+      try {
+        await command();
+        if (this.dataset.state === "ready" && this.state.kind === "error")
+          this.setState({ kind: "ready" });
+      } catch (cause) {
+        this.fail(cause, operation, `Could not ${operation}.`);
+      }
+    }
+
     /** The header's actions: view (reset, zoom, fullscreen), inspect (data table), export. */
     private actions(): PreviewAction[] {
-      const ready = this.state.kind === "ready";
+      const ready = this.dataset.state === "ready";
+      const editable = this.getAttribute("mode") === "edit";
+      const full = document.fullscreenElement === this;
       const actions: PreviewAction[] = [
         {
           kind: "button",
-          id: "fit",
-          label: "Reset view",
-          icon: "reset-view",
-          group: "view",
-          shortcut: "f",
-          disabled: !ready,
-          run: () => void this.resetView(),
+          id: "open",
+          label: "Open chart file",
+          icon: "open",
+          group: "edit",
+          run: () => this.chooseSource(),
+        },
+        {
+          kind: "button",
+          id: "edit",
+          label: "Edit figure",
+          icon: "style",
+          group: "edit",
+          disabled: !editable || !ready,
+          run: () =>
+            void this.chartCommand("open the figure editor", () =>
+              this.openEditor(),
+            ),
         },
         {
           kind: "button",
@@ -443,7 +538,10 @@ export function defineMolplotChart(tag = "molplot-chart"): void {
           group: "view",
           shortcut: "+",
           disabled: !ready || this.showTable,
-          run: () => void this.chart?.zoomBy(0.7),
+          run: () =>
+            void this.chartCommand("zoom in on the chart", async () =>
+              this.chart?.zoomBy(0.7),
+            ),
         },
         {
           kind: "button",
@@ -453,62 +551,67 @@ export function defineMolplotChart(tag = "molplot-chart"): void {
           group: "view",
           shortcut: "-",
           disabled: !ready || this.showTable,
-          run: () => void this.chart?.zoomBy(1 / 0.7),
+          run: () =>
+            void this.chartCommand("zoom out of the chart", async () =>
+              this.chart?.zoomBy(1 / 0.7),
+            ),
         },
-      ];
-      if (document.fullscreenEnabled) {
-        const full = document.fullscreenElement === this;
-        actions.push({
+        {
+          kind: "button",
+          id: "fit",
+          label: "Reset view",
+          icon: "reset-view",
+          group: "view",
+          shortcut: "f",
+          disabled: !ready,
+          run: () =>
+            void this.chartCommand("reset the chart view", () =>
+              this.resetView(),
+            ),
+        },
+        {
           kind: "toggle",
           id: "fullscreen",
           label: full ? "Exit fullscreen" : "Fullscreen",
           icon: full ? "exit-fullscreen" : "fullscreen",
           group: "view",
+          disabled: !document.fullscreenEnabled,
           pressed: full,
           onToggle: (next) =>
-            void (next ? this.requestFullscreen() : document.exitFullscreen()),
-        });
-      }
-      if (this.getAttribute("mode") === "edit") {
-        actions.push({
-          kind: "button",
-          id: "edit",
-          label: "Edit figure",
-          icon: "style",
-          group: "edit",
-          mutates: true,
-          disabled: !ready,
-          run: () =>
-            void this.openEditor().catch((cause) =>
-              this.fail(cause, "open editor"),
+            void this.chartCommand(
+              next ? "enter fullscreen" : "exit fullscreen",
+              () =>
+                next ? this.requestFullscreen() : document.exitFullscreen(),
             ),
-        });
-      }
-      if (this.facts.table) {
-        actions.push({
+        },
+        {
           kind: "toggle",
           id: "table",
           label: "Data table",
           icon: "table",
           group: "inspect",
+          disabled: !this.facts.table,
           pressed: this.showTable,
           onToggle: (next) => this.toggleTable(next),
-        });
-      }
-      actions.push({
-        kind: "button",
-        id: "export",
-        label: "Export",
-        icon: "export",
-        group: "export",
-        disabled: !ready,
-        run: () => void this.openExport(),
-      });
+        },
+        {
+          kind: "button",
+          id: "export",
+          label: "Export",
+          icon: "export",
+          group: "inspect",
+          disabled: !ready,
+          run: () =>
+            void this.chartCommand("open image export", () =>
+              this.openExport(),
+            ),
+        },
+      ];
       return actions;
     }
 
     private refreshHeader(): void {
-      this.header?.update({ actions: this.actions(), state: this.state });
+      this.header?.update({ actions: this.actions() });
     }
 
     /** The MolCrafts preview header. `mode` is explicit; absent is read-only. */
@@ -517,19 +620,24 @@ export function defineMolplotChart(tag = "molplot-chart"): void {
       noticeHost: HTMLElement,
     ): Promise<void> {
       try {
-        const { mount, stylesheet } = await loadPreviewUi();
+        const [mount, { themeChartHost }] = await Promise.all([
+          import("@molcrafts/ui/preview"),
+          import("./preview_ui"),
+        ]);
         if (this.frame !== host.parentElement) return;
-        const mode = mount.parsePreviewMode(this.getAttribute("mode"));
+        const mode = this.getAttribute("mode") === "edit" ? "edit" : "readonly";
+        this.applyNativeTheme = themeChartHost;
+        this.syncTheme();
         this.dataset.mode = mode;
-        const options = { stylesheet, theme: this.headerTheme() };
+        const options = { theme: this.headerTheme() };
         this.header = mount.mountPreviewHeader(
           host,
           {
             mode,
             product: "MolPlot",
+            productMarkUrl,
             title: this.facts.title,
-            meta: this.facts.meta,
-            state: this.state,
+            meta: this.state.kind === "error" ? undefined : this.facts.meta,
             actions: this.actions(),
           },
           options,
@@ -542,7 +650,13 @@ export function defineMolplotChart(tag = "molplot-chart"): void {
           cause,
           this,
         );
-        host.textContent = `Could not show the header: ${error.message}`;
+        if (this.frame !== host.parentElement) return;
+        host.innerHTML = `<img width="20" height="20" alt="MolPlot" title="MolPlot" src="${productMarkUrl}">`;
+        noticeHost.innerHTML = startupNotice(
+          "Could not load the chart controls.",
+          { diagnostic: diagnosticText(error.message) },
+        );
+        noticeHost.hidden = false;
       }
     }
 
@@ -584,8 +698,17 @@ export function defineMolplotChart(tag = "molplot-chart"): void {
       if (this.getAttribute("mode") !== "edit")
         throw new Error("This figure is read-only.");
       const chart = this.chart;
-      const session = await this.figureSession();
-      if (!chart || chart !== this.chart || this.editor) return;
+      const [session, { iconCommand }] = await Promise.all([
+        this.figureSession(),
+        import("./native-commands"),
+      ]);
+      if (
+        !chart ||
+        chart !== this.chart ||
+        this.editor ||
+        this.getAttribute("mode") !== "edit"
+      )
+        return;
       if (
         !this.dispatchEvent(
           new CustomEvent("molplot:edit", {
@@ -607,10 +730,14 @@ export function defineMolplotChart(tag = "molplot-chart"): void {
       this.editor = dialog;
       dialog.className = "molplot-chart__editor";
       dialog.setAttribute("aria-label", "Figure editor");
-      const close = document.createElement("button");
-      close.type = "button";
-      close.textContent = "Close editor";
-      close.onclick = () => dialog.close();
+      dialog.innerHTML = iconCommand(
+        `molplot-close-${++nextCloseId}`,
+        "Close editor",
+        "closeIcon",
+      );
+      dialog
+        .querySelector("fluent-button")
+        ?.addEventListener("click", () => dialog.close());
       const iframe = document.createElement("iframe");
       iframe.title = "MolPlot figure editor";
       let disconnect: (() => void) | undefined;
@@ -623,14 +750,21 @@ export function defineMolplotChart(tag = "molplot-chart"): void {
           if (this.editor !== dialog || !iframe.contentWindow) return;
           disconnect?.();
           const channel = new MessageChannel();
-          disconnect = serveFigure(channel.port1, session);
+          disconnect = serveFigure(channel.port1, session, this.surfaceColor);
           iframe.contentWindow.postMessage(
             { type: "molplot:connect", result },
             url.origin,
             [channel.port2],
           );
         } catch (cause) {
-          if (this.editor === dialog) this.fail(cause, "connect editor");
+          if (this.editor === dialog) {
+            dialog.close();
+            this.fail(
+              cause,
+              "connect editor",
+              "Could not connect the figure editor.",
+            );
+          }
         }
       };
       dialog.addEventListener(
@@ -643,20 +777,25 @@ export function defineMolplotChart(tag = "molplot-chart"): void {
         { once: true },
       );
       iframe.src = url.href;
-      dialog.append(close, iframe);
+      dialog.append(iframe);
       this.append(dialog);
       dialog.showModal();
     }
 
+    private surfaceColor = () => publicationPaper;
+
     private async openExport(): Promise<void> {
-      const { mount } = await loadPreviewUi();
+      const [mount, { showImageExportDialog }] = await Promise.all([
+        import("@molcrafts/ui/preview"),
+        import("./image-export/dialog"),
+      ]);
       const chart = this.chart;
       if (!chart || !this.frame || this.exportDialog?.open) return;
       this.exportDialog = showImageExportDialog(this.frame, {
         filename: mount.previewFileName(this.facts.title, "png", "chart"),
         capture: async () => ({
-          kind: "svg",
-          markup: await chart.exportImage("svg"),
+          svg: await chart.exportImage("svg"),
+          surface: this.surfaceColor(),
         }),
       });
     }

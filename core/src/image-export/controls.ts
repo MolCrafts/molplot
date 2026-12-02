@@ -1,4 +1,3 @@
-import errorIcon from "@fluentui/svg-icons/icons/error_circle_20_filled.svg?raw";
 import { iconCommand } from "../native-commands";
 import { productMarkUrl } from "../product-mark";
 
@@ -28,16 +27,4 @@ export const exportForm = `
  </fluent-listbox></fluent-dropdown></fluent-field>
  <fluent-text-input id="filename" appearance="underline">File name</fluent-text-input>
 </div>
-<fluent-message-bar id="failure" hidden role="alert" intent="error" layout="multiline">
-  <div class="failure-layout">
-    <span class="failure-icon" aria-hidden="true">${errorIcon}</span>
-    <span id="failure-message"></span>
-    <fluent-accordion>
-      <fluent-accordion-item id="details" size="small" marker-position="end">
-        <span slot="heading">Details</span>
-        <code id="failure-detail"></code>
-      </fluent-accordion-item>
-    </fluent-accordion>
-  </div>
-</fluent-message-bar>
-<footer><span id="status" role="status"></span><fluent-button id="cancel">Cancel</fluent-button><fluent-button id="download" appearance="primary">Save</fluent-button></footer>`;
+<footer id="export-actions"><span id="status" role="status"></span><fluent-button id="cancel">Cancel</fluent-button><fluent-button id="download" appearance="primary">Save</fluent-button></footer>`;

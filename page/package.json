@@ -15,6 +15,7 @@
   "dependencies": {
     "@fluentui/react-components": "9.75.3",
     "@fluentui/react-icons": "2.0.347",
+    "@molcrafts/ui": "file:vendor/ui/molcrafts-ui-0.2.0-alpha.0.tgz",
     "react": "^19.2.6",
     "react-dom": "^19.2.6",
     "react-resizable-panels": "^4.11.2"

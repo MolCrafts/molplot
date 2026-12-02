@@ -11,16 +11,28 @@ import {
 } from "../../core/src/startup-notice.ts";
 
 const read = (file) => readFileSync(new URL(file, import.meta.url), "utf8");
+const readIcon = (file) =>
+  readFileSync(
+    new URL(import.meta.resolve(`@fluentui/svg-icons/icons/${file}.svg`)),
+    "utf8",
+  );
 const base = read("../src/styles/document.css");
 const template = read("../host-not-built.html")
   .replace("MARK_URL", productMarkUrl)
   .replace("/* Startup notice */", startupNoticeStyles(light, dark))
   .replace(
     "<!-- Startup notice -->",
-    startupNotice("Could not load the workbench.", {
-      explanation:
-        "The figure workbench UI is not built. Run npm run build:page from the repository root, then restart molplot serve. For live reload, use npm run dev.",
-    }),
+    startupNotice(
+      "Could not load the workbench.",
+      {
+        explanation:
+          "The figure workbench UI is not built. Run npm run build:page from the repository root, then restart molplot serve. For live reload, use npm run dev.",
+      },
+      {
+        status: readIcon("diamond_dismiss_20_filled"),
+        chevron: readIcon("chevron_right_20_regular"),
+      },
+    ),
   );
 const variables = Array.from(
   new Set(

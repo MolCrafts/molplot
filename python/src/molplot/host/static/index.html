@@ -46,20 +46,22 @@
   display: grid;
   grid-template-columns: auto minmax(0,1fr) auto;
   align-items: first baseline;
-  gap: 4px 8px;
+  row-gap: 4px;
   padding: 4px 12px;
-  border: 1px solid light-dark(#f1bbbc, #d13438);
+  border: 1px solid light-dark(#eeacb2, #c50f1f);
   border-radius: 4px;
-  background: light-dark(#fdf6f6, #3f1011);
+  background: light-dark(#fdf3f4, #3b0509);
   color: light-dark(#242424, #ffffff);
   font: 14px/20px 'Segoe UI', 'Segoe UI Web (West European)', -apple-system, BlinkMacSystemFont, Roboto, 'Helvetica Neue', sans-serif;
   overflow-wrap: anywhere;
 }
-.molplot-startup-notice > svg {color:light-dark(#bc2f32, #e37d80)}
+.molplot-startup-notice .status-icon {display:grid;place-items:center;align-self:start;height:32px;margin-inline-end:8px;color:light-dark(#b10e1c, #dc626d)}
+.molplot-startup-notice svg {fill:currentColor}
+.molplot-startup-notice > .sentence {padding-inline-end:12px}
 .molplot-startup-notice details {display:contents}
-.molplot-startup-notice summary {display:flex;align-items:center;gap:4px;padding-inline:8px;min-height:32px;cursor:pointer;font-size:12px}
-.molplot-startup-notice summary svg {width:12px;height:12px}
-.molplot-startup-notice details[open] summary svg {transform:rotate(90deg)}
+.molplot-startup-notice summary {display:flex;align-items:center;gap:8px;padding-inline:12px 10px;min-height:32px;cursor:pointer;font:400 12px/20px 'Segoe UI', 'Segoe UI Web (West European)', -apple-system, BlinkMacSystemFont, Roboto, 'Helvetica Neue', sans-serif}
+.molplot-startup-notice summary svg {transform:rotate(90deg)}
+.molplot-startup-notice details[open] summary svg {transform:rotate(-90deg)}
 .molplot-startup-notice details:not([open])::details-content {display:none}
 .molplot-startup-notice details::details-content {grid-column:2 / -1;min-width:0;max-height:calc(8 * 16px);overflow-y:auto;user-select:text}
 .molplot-startup-notice details > span {display:block}
@@ -75,8 +77,8 @@
     <header><img src="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%2220%22%20height%3D%2220%22%20viewBox%3D%220%200%2020%2020%22%3E%3Cstyle%3E%3Aroot%7Bcolor-scheme%3Alight%20dark%3Bcolor%3ACanvasText%7D%3C%2Fstyle%3E%3Cpath%20fill%3D%22currentColor%22%20d%3D%22M15.5%204a1.5%201.5%200%201%200%200%203%201.5%201.5%200%200%200%200-3M13%205.5a2.5%202.5%200%201%201%201.56%202.32l-1.29%201.92A2.5%202.5%200%200%201%2011.5%2014a2.5%202.5%200%200%201-2.05-1.08L6.95%2014A2.5%202.5%200%200%201%204.5%2017a2.5%202.5%200%201%201%202.05-3.92L9.05%2012A2.5%202.5%200%200%201%2011.5%209q.5%200%20.94.18l1.29-1.92A2.5%202.5%200%200%201%2013%205.5m-3%206a1.5%201.5%200%201%200%203%200%201.5%201.5%200%200%200-3%200m-7%203a1.5%201.5%200%201%200%203%200%201.5%201.5%200%200%200-3%200%22%2F%3E%3C%2Fsvg%3E" alt="MolPlot" title="MolPlot" width="20" height="20"></header>
     <main>
       <section class="molplot-startup-notice" role="alert">
-    <svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="currentColor"><path fill-rule="evenodd" d="M8 1a7 7 0 1 0 0 14A7 7 0 0 0 8 1Zm-.75 3h1.5v5h-1.5zm0 6.5h1.5V12h-1.5z"/></svg>
-    <span>Could not load the workbench.</span><details><summary>Details<svg aria-hidden="true" viewBox="0 0 16 16" fill="none"><path d="m6 3 5 5-5 5" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"/></svg></summary><span>The figure workbench UI is not built. Run npm run build:page from the repository root, then restart molplot serve. For live reload, use npm run dev.</span></details>
+    <span class="status-icon"><svg aria-hidden="true" xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 20 20"><path d="M7.88 1.88a3 3 0 0 1 4.24 0l6 6a3 3 0 0 1 0 4.24l-6 6a3 3 0 0 1-4.24 0l-6-6a3 3 0 0 1 0-4.24zM13.1 6.9a.5.5 0 0 0-.7 0L10 9.3 7.6 6.9a.5.5 0 0 0-.7.7L9.3 10l-2.4 2.4a.5.5 0 0 0 .7.7l2.4-2.4 2.4 2.4a.5.5 0 0 0 .7-.7L10.7 10l2.4-2.4a.5.5 0 0 0 0-.7"/></svg></span>
+    <span class="sentence">Could not load the workbench.</span><details><summary>Details<svg aria-hidden="true" xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 20 20"><path d="M7.65 4.15c.2-.2.5-.2.7 0l5.49 5.46c.21.22.21.57 0 .78l-5.49 5.47a.5.5 0 0 1-.7-.71L12.8 10 7.65 4.85a.5.5 0 0 1 0-.7"/></svg></summary><span>The figure workbench UI is not built. Run npm run build:page from the repository root, then restart molplot serve. For live reload, use npm run dev.</span></details>
   </section>
       <p><a href="/">Reload workbench</a></p>
     </main>

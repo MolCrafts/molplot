@@ -1,3 +1,5 @@
+import chevron from "@fluentui/svg-icons/icons/chevron_right_20_regular.svg?raw";
+import status from "@fluentui/svg-icons/icons/diamond_dismiss_20_filled.svg?raw";
 import type {
   MountedPreviewHeader,
   MountedPreviewNotice,
@@ -5,7 +7,6 @@ import type {
   PreviewState,
 } from "@molcrafts/ui/preview";
 import { dark, light } from "./brand";
-import { diagnosticText } from "./diagnostic-text";
 import {
   type ChartFacts,
   chartFacts,
@@ -14,7 +15,6 @@ import {
 import { publicationPaper } from "./figure_paint";
 import type { VegaFigureSession } from "./figure_session";
 import { getPreset, type PresetName } from "./preset";
-
 import { productMarkUrl } from "./product-mark";
 import { RawChart, type RawChartConfig } from "./raw_chart";
 import { reportMolplotError } from "./report";
@@ -654,7 +654,8 @@ export function defineMolplotChart(tag = "molplot-chart"): void {
         host.innerHTML = `<img width="20" height="20" alt="MolPlot" title="MolPlot" src="${productMarkUrl}">`;
         noticeHost.innerHTML = startupNotice(
           "Could not load the chart controls.",
-          { diagnostic: diagnosticText(error.message) },
+          { diagnostic: error.message },
+          { status, chevron },
         );
         noticeHost.hidden = false;
       }

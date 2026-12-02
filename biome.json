@@ -41,6 +41,10 @@
   },
   "overrides": [
     {
+      "includes": ["page/src/components/workbench/FigureCanvas.tsx"],
+      "linter": { "rules": { "a11y": { "noNoninteractiveTabindex": "off" } } }
+    },
+    {
       "includes": ["**/*.test.ts", "**/*.test.tsx", "**/tests/**"],
       "linter": {
         "rules": {

@@ -1,0 +1,14 @@
+{
+  "host": "react",
+  "brand": "../core/src/brand.ts",
+  "roots": ["src"],
+  "libraries": {
+    "react-resizable-panels": "Resizable figure navigation, canvas and inspector"
+  },
+  "plainCss": {
+    "src/styles/document.css": "Document typography, canvas colors and semantic element reset (C3.7)"
+  },
+  "scientificColor": {
+    "src/lib/figure-colors.ts": "Figure paint defaults and publication paper"
+  }
+}

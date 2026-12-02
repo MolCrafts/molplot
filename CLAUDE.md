@@ -69,7 +69,7 @@ Split out of `molvis` (was a plotly sub-package) into a standalone repo.
 npm install
 npm run build:presets    # regenerate generated preset artifacts from presets/*.json
 npm run build:schema     # regenerate editor types from schema/editor/model.json
-npm run dev              # Figure workbench at localhost:3001 (proxy /api → :8765)
+npm run dev              # Figure workbench at localhost:3001 (MOLPLOT_PORT overrides the port, /api proxies to :8765)
 npm run example:web      # Web Component playground at localhost:3000
 npm run build:core       # rslib → core/dist (npm publish artifact)
 npm run build:page       # workbench into python/src/molplot/host/dist
@@ -88,7 +88,9 @@ npm run example:kinetics                      # workbench at http://127.0.0.1:87
 npm workspaces: `["core", "examples/web", "page"]`. `python/` is a separate hatchling package
 (not an npm workspace). `examples/web` bundles `@molcrafts/molplot` from **source**
 via an rsbuild alias. `examples/figures` holds matplotlib scripts for
-`molplot serve`. `page/` is the figure workbench (molcrafts-ui `WorkbenchShell`).
+`molplot serve`. `page/` is the figure workbench using Fluent UI React v9, Griffel and react-resizable-panels. Run `npm run conformance -w page` for the static UI check and `npm run test:e2e` for the live editor.
+The figure canvas uses the ARIA application role for keyboard pan and zoom. Biome classifies this role as noninteractive, so its tabindex rule has a file-scoped exception in biome.json.
+
 Each package's `dist/` is for publish only.
 
 | Package | Path | Purpose |
@@ -190,7 +192,7 @@ inside a fork is skipped (its push already ran the full tier).
 
 | workflow | jobs |
 |---|---|
-| `test.yml` | `test / lint` (presets + schema drift, biome, tsc), `test / core` (core + page rstest), `test / python (os, py)` (fast: ubuntu 3.10; full: ubuntu/macos/windows × 3.10/3.12), `test / package`, `test / docs` (`zensical build --strict`; Cloudflare Pages deploys outside Actions), `test / workflows` (`actions/check-workflows`), `test / result` |
+| `test.yml` | `test / lint` (presets + schema drift, biome, tsc), `test / core` (core + page rstest, Fluent conformance and editor Playwright), `test / python (os, py)` (fast: ubuntu 3.10; full: ubuntu/macos/windows × 3.10/3.12), `test / package`, `test / docs` (`zensical build --strict`; Cloudflare Pages deploys outside Actions), `test / workflows` (`actions/check-workflows`), `test / result` |
 | `release.yml` | `v*` tag: `release / guard` + `test.yml` + `release / build` + `release / {npm,pypi,github}`; `workflow_dispatch` = dry run (no upload) |
 
 Branch rules require only `test / result` (the `ci` ruleset on `dev` and the

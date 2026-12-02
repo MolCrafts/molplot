@@ -1,87 +1,106 @@
-import type { Command, Node } from "@molcrafts/molplot/semantic";
-import { useId } from "react";
-import { NumberField } from "@/components/workbench/NumberField";
+import { Field, makeStyles, Select, Text } from "@fluentui/react-components";
+import type { Node } from "@molcrafts/molplot/semantic";
+import type { SetProperty } from "@/lib/edits";
+import { formatSize } from "@/lib/format";
 import { editState } from "@/lib/scene";
 import {
   dashForStyle,
+  LINE_STYLES,
   type LineStyleId,
   ptToPx,
   pxToPt,
   styleForDash,
 } from "@/lib/units";
+import { ColorField } from "./FigureFields";
+import { NumberField } from "./NumberField";
 
-/** The ribbon and floating panel write through the same semantic commands. */
+const useStyles = makeStyles({
+  width: { width: "6rem" },
+  quickWidth: { width: "3.5rem" },
+});
 export function LineControls({
   node,
-  onApply,
-  compact = false,
+  dpi,
+  onSet,
+  surface,
+  readonly = false,
 }: {
   node: Node;
-  onApply: (command: Omit<Command, "baseRevision">) => Promise<boolean>;
-  compact?: boolean;
+  dpi: number;
+  onSet: SetProperty;
+  readonly?: boolean;
+  surface: "inspector" | "toolbar" | "quick";
 }) {
-  const widthId = useId();
+  const styles = useStyles();
   const stroke = node.components.stroke;
   if (!stroke) return null;
+  const inspector = surface === "inspector";
+  const widthLabel = inspector ? "Width" : "Line width";
+  const styleLabel = inspector ? "Style" : "Line style";
+  const hidden = !inspector;
   const disabled = (property: string) =>
-    editState(node, "stroke", property) !== "editable";
-  const set = (property: string, value: unknown) => {
-    void onApply({
-      type: "set",
-      nodeId: node.id,
-      component: "stroke",
-      property,
-      value,
-    });
-  };
+    readonly || editState(node, "stroke", property) !== "editable";
   return (
     <>
-      <label className="flex shrink-0 items-center gap-2 text-label">
-        <span className={compact ? "sr-only" : undefined}>Line colour</span>
-        <input
-          type="color"
-          aria-label="Line colour"
-          value={
-            /^#[0-9a-f]{6}$/i.test(stroke.color ?? "")
-              ? stroke.color
-              : "#000000"
+      <ColorField
+        label={inspector ? "Color" : "Line color"}
+        inline={surface === "quick"}
+        hideLabel={hidden}
+        size={inspector ? "medium" : "small"}
+        value={stroke.color}
+        disabled={disabled("color")}
+        onChange={(v) => onSet("stroke", "color", v)}
+      />
+      <Field
+        size={inspector ? "medium" : "small"}
+        label={hidden ? undefined : widthLabel}
+      >
+        {stroke.width === undefined ? (
+          <Text>—</Text>
+        ) : (
+          <NumberField
+            aria-label={widthLabel}
+            size={inspector ? "medium" : "small"}
+            className={
+              inspector
+                ? undefined
+                : surface === "quick"
+                  ? styles.quickWidth
+                  : styles.width
+            }
+            contentAfter="pt"
+            value={pxToPt(stroke.width, dpi)}
+            format={inspector ? formatSize : undefined}
+            min={0.1}
+            step={0.1}
+            disabled={disabled("width")}
+            onChange={(v) => onSet("stroke", "width", ptToPx(v, dpi))}
+          />
+        )}
+      </Field>
+      <Field
+        size={inspector ? "medium" : "small"}
+        label={hidden ? undefined : styleLabel}
+      >
+        <Select
+          appearance="underline"
+          size={inspector ? "medium" : "small"}
+          aria-label={styleLabel}
+          value={styleForDash(stroke.dash)}
+          disabled={disabled("dash")}
+          onChange={(_, d) =>
+            onSet("stroke", "dash", dashForStyle(d.value as LineStyleId, dpi))
           }
-          disabled={disabled("color")}
-          onChange={(event) => set("color", event.target.value)}
-          className="h-7 w-8 cursor-pointer rounded-sm border border-border bg-background p-1 disabled:opacity-40"
-        />
-      </label>
-      <label
-        htmlFor={widthId}
-        className="flex shrink-0 items-center gap-2 text-label"
-      >
-        <span className={compact ? "sr-only" : undefined}>Width</span>
-        <NumberField
-          id={widthId}
-          aria-label="Line width"
-          value={pxToPt(stroke.width ?? 1)}
-          min={0.1}
-          step={0.1}
-          disabled={disabled("width")}
-          onChange={(value) => set("width", ptToPx(value))}
-          className="h-7 w-16"
-        />
-        <span className="text-muted-foreground">pt</span>
-      </label>
-      <select
-        aria-label="Line style"
-        className="h-7 shrink-0 rounded-sm border border-border bg-background px-2 text-label disabled:opacity-40"
-        value={styleForDash(stroke.dash)}
-        disabled={disabled("dash")}
-        onChange={(event) =>
-          set("dash", dashForStyle(event.target.value as LineStyleId))
-        }
-      >
-        <option value="solid">Solid</option>
-        <option value="dashed">Dashed</option>
-        <option value="dotted">Dotted</option>
-        <option value="dashdot">Dash-dot</option>
-      </select>
+        >
+          {LINE_STYLES.map((value) => (
+            <option key={value} value={value}>
+              {value === "dashdot"
+                ? "Dash-dot"
+                : value[0].toUpperCase() + value.slice(1)}
+            </option>
+          ))}
+        </Select>
+      </Field>
     </>
   );
 }

@@ -1,30 +1,34 @@
 import type {
   ApplyResult,
   Command,
+  EngineId,
+  HistoryCommand,
+  Node,
   RenderResult,
 } from "@molcrafts/molplot/semantic";
+import { downloadBlob } from "../../../core/src/download";
 
 export type ExportFormat = "pdf" | "svg" | "png";
 
 export const EXPORT_FORMATS: readonly ExportFormat[] = ["pdf", "svg", "png"];
 
-export interface PathPoint {
+interface PathPoint {
   x: number;
   y: number;
 }
 
-export interface DatasetColumn {
+interface DatasetColumn {
   name: string;
   values: number[];
 }
 
-export interface Dataset {
+interface Dataset {
   nodeId: string;
   label: string;
   columns: DatasetColumn[];
 }
 
-export interface StyleItem {
+interface StyleItem {
   id: string;
   label: string;
 }
@@ -76,29 +80,34 @@ export interface StyleState {
   current: { source: string; name: string };
   sources: StyleSource[];
   rc: CustomRc;
-  latex?: { available: boolean; hint: string | null };
+  latex: { available: boolean; hint: string | null };
 }
 
 export interface StyleCommand {
   type: "style";
+  baseRevision?: number;
   source: string;
   name: string;
-  rc?: CustomRc;
+  rc?: Partial<CustomRc>;
 }
 
 export interface FigureItem {
+  thumbnail?: string;
   id: string;
   title: string;
-  script: string;
   revision: number;
 }
 
-export interface FigureCatalog {
-  instanceId: string;
-  revision: number;
+interface FigureCatalog {
+  readonly?: boolean;
   figures: FigureItem[];
 }
 
+export async function openExample() {
+  const response = await fetch("/api/example", { method: "POST" });
+  if (!response.ok) throw new Error(`Open example: HTTP ${response.status}`);
+  return (await response.json()) as FigureItem;
+}
 export async function fetchFigures(): Promise<FigureCatalog> {
   const response = await fetch("/api/figures");
   if (!response.ok) throw new Error(`figures ${response.status}`);
@@ -106,12 +115,80 @@ export async function fetchFigures(): Promise<FigureCatalog> {
 }
 
 export interface HostResult extends RenderResult {
-  figureId?: string;
-  script?: string;
+  figureId: string;
+  script: string | null;
+  figureDpi?: Record<string, number>;
   figureCount?: number;
+  canSave?: boolean;
+  readonly?: boolean;
+  history?: { canUndo: boolean; canRedo: boolean };
+  /** Background behind a mounted report’s transparent Vega SVG. */
+  surfaceColor?: string;
+  seriesMarks?: Record<string, string>;
   paths?: Record<string, PathPoint[]>;
   datasets?: Dataset[];
   style?: StyleState;
+}
+
+export interface FigureCommandRequest {
+  requestId: string;
+  figureId: string;
+  command: Command | HistoryCommand | (StyleCommand & { baseRevision: number });
+}
+
+export interface FigureSelection {
+  figureId: string;
+  revision: number;
+  engineId: EngineId;
+  readonly: boolean;
+  path: Pick<Node, "id" | "role" | "label">[];
+  node: Pick<
+    Node,
+    "id" | "role" | "label" | "components" | "editability"
+  > | null;
+}
+
+export interface WorkbenchObserver {
+  getSelection(): FigureSelection | null;
+  apply(request: FigureCommandRequest): Promise<HostApplyResult>;
+}
+
+declare global {
+  interface Window {
+    molplot?: WorkbenchObserver;
+  }
+}
+
+export interface FigureSession {
+  save(revision: number, stem: string): void | Promise<void>;
+  formats: readonly ExportFormat[];
+  read(): Promise<HostResult>;
+  apply(
+    command: Command | StyleCommand | HistoryCommand,
+    requestId: string,
+  ): Promise<HostApplyResult>;
+  download(
+    fmt: ExportFormat,
+    revision: number,
+    stem: string,
+  ): void | Promise<void>;
+}
+
+export function hostedFigure(figureId: string): FigureSession {
+  return {
+    formats: EXPORT_FORMATS,
+    save(revision, stem) {
+      const query = new URLSearchParams({
+        figure: figureId,
+        r: String(revision),
+      });
+      return downloadHostFile(`/api/source?${query}`, `${stem}.molplot.json`);
+    },
+    read: () => fetchResult(figureId),
+    apply: (command, requestId) => postCommand(command, requestId, figureId),
+    download: (fmt, revision) =>
+      downloadHostFile(exportUrl(fmt, revision, true, figureId)),
+  };
 }
 
 export interface HostApplyResult extends Omit<ApplyResult, "result"> {
@@ -119,51 +196,39 @@ export interface HostApplyResult extends Omit<ApplyResult, "result"> {
   result?: HostResult;
 }
 
-export function resultUrl(requestId = "result", figureId?: string): string {
-  const query = new URLSearchParams({ requestId });
-  if (figureId) query.set("figure", figureId);
-  return `/api/result?${query}`;
-}
-
-export function commandsUrl(): string {
-  return "/api/commands";
-}
-
 export function exportUrl(
   fmt: ExportFormat,
   revision: number,
-  download = false,
-  figureId?: string,
+  download: boolean,
+  figureId: string,
 ): string {
-  const query = new URLSearchParams({ r: String(revision) });
-  if (figureId) query.set("figure", figureId);
+  const query = new URLSearchParams({ r: String(revision), figure: figureId });
   if (download) query.set("download", "true");
   return `/api/export/${fmt}?${query}`;
 }
 
-export async function fetchResult(
-  requestId = "result",
-  figureId?: string,
-): Promise<HostResult> {
-  const response = await fetch(resultUrl(requestId, figureId));
+export async function fetchResult(figureId: string): Promise<HostResult> {
+  const response = await fetch(
+    `/api/result?${new URLSearchParams({ figure: figureId })}`,
+  );
   if (!response.ok) {
     throw new Error(`result ${response.status}`);
   }
   return (await response.json()) as HostResult;
 }
 
-async function postHostCommand(
-  command: Command | StyleCommand,
+export async function postCommand(
+  command: Command | StyleCommand | HistoryCommand,
   requestId: string,
-  figureId?: string,
+  figureId: string,
 ): Promise<HostApplyResult> {
-  const response = await fetch(commandsUrl(), {
+  const response = await fetch("/api/commands", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({
       requestId,
       command,
-      ...(figureId ? { figureId } : {}),
+      figureId,
     }),
   });
   if (!response.ok) {
@@ -172,33 +237,15 @@ async function postHostCommand(
   return (await response.json()) as HostApplyResult;
 }
 
-export async function postCommand(
-  command: Command,
-  requestId: string,
-  figureId?: string,
-): Promise<HostApplyResult> {
-  return postHostCommand(command, requestId, figureId);
-}
-
-export async function postStyle(
-  command: StyleCommand,
-  requestId: string,
-  figureId?: string,
-): Promise<HostApplyResult> {
-  return postHostCommand(command, requestId, figureId);
-}
-
-export function downloadExport(
-  fmt: ExportFormat,
-  revision: number,
-  stem: string,
-  figureId?: string,
-): void {
-  const link = document.createElement("a");
-  link.href = exportUrl(fmt, revision, true, figureId);
-  link.download = `${stem}.${fmt}`;
-  link.rel = "noopener";
-  document.body.append(link);
-  link.click();
-  link.remove();
+async function downloadHostFile(url: string, filename?: string) {
+  const response = await fetch(url);
+  if (!response.ok)
+    throw new Error(`${response.status} ${response.statusText}`);
+  const name =
+    filename ??
+    response.headers
+      .get("Content-Disposition")
+      ?.match(/filename="([^"]+)"/i)?.[1];
+  if (!name) throw new Error("The host did not name the exported figure.");
+  downloadBlob(await response.blob(), name);
 }

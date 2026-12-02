@@ -1,11 +1,6 @@
 import type { Node } from "@molcrafts/molplot/semantic";
 import { describe, expect, it } from "@rstest/core";
-import {
-  axisStrip,
-  axisWhich,
-  chromeKind,
-  handlePoints,
-} from "@/lib/selection";
+import { axisStrip, axisWhich, chromeKind } from "@/lib/selection";
 
 function node(partial: Partial<Node> & Pick<Node, "id" | "role">): Node {
   return {
@@ -39,26 +34,16 @@ describe("axisWhich", () => {
   });
 });
 
-describe("handlePoints", () => {
-  it("places eight transform handles", () => {
-    const pts = handlePoints({ x: 0.1, y: 0.2, w: 0.4, h: 0.2 });
-    expect(pts).toHaveLength(8);
-    expect(pts[0]).toEqual({ x: 0.1, y: 0.2 });
-    expect(pts[2]).toEqual({ x: 0.5, y: 0.2 });
-    expect(pts[7]).toEqual({ x: 0.5, y: 0.4 });
-  });
-});
-
 describe("axisStrip", () => {
   const panel = { x: 0.1, y: 0.1, w: 0.8, h: 0.6 };
   it("runs along the bottom for x", () => {
-    const strip = axisStrip(panel, "x", 0.05);
+    const strip = axisStrip(panel, "x");
     expect(strip.x).toBeCloseTo(0.1);
     expect(strip.w).toBeCloseTo(0.8);
     expect(strip.y + strip.h).toBeCloseTo(0.7);
   });
   it("runs along the left for y", () => {
-    const strip = axisStrip(panel, "y", 0.05);
+    const strip = axisStrip(panel, "y");
     expect(strip.x).toBeCloseTo(0.1);
     expect(strip.y).toBeCloseTo(0.1);
     expect(strip.h).toBeCloseTo(0.6);

@@ -58,7 +58,12 @@ jobs:
       - uses: actions/checkout@v7
       - uses: MolCrafts/molcrafts-ci/actions/setup-node@3cc26f4ff1b8b6d09365d677c4a05cc8cbb70a76
       - run: npm run test:core
-      - run: npm run test:page
+      - name: Check Fluent conformance and editor behavior
+        run: npm run test:page
+      - uses: MolCrafts/molcrafts-ci/actions/setup-python@3cc26f4ff1b8b6d09365d677c4a05cc8cbb70a76
+      - run: uv sync --project python
+      - run: npx playwright install --with-deps chromium
+      - run: npm run test:e2e
 
   python:
     name: test / python (${{ matrix.os }}, ${{ matrix.python }})

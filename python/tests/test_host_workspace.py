@@ -200,3 +200,138 @@ def test_cli_reuses_running_server(tmp_path):
     # Windows it is TerminateProcess and no shutdown code runs.
     if POSIX:
         assert not list(runtime.glob("*.json"))
+
+
+def test_restore_refuses_changed_source_and_ambiguous_edit_atomically(tmp_path):
+    import json
+
+    script = Path(make_script(tmp_path, count=1))
+    workspace = Workspace()
+    (first,) = workspace.add_scripts([str(script)])
+    client = TestClient(create_app(workspace))
+    doc = client.get("/api/source", params={"figure": first["id"], "r": 1}).json()
+    saved = tmp_path / "saved.molplot.json"
+    saved.write_text(json.dumps(doc))
+    original = script.read_text()
+    script.write_text(original + "\n# updated\n")
+    with pytest.raises(ValueError, match="Source script changed"):
+        workspace.add_scripts([str(saved)])
+    script.write_text(
+        original.replace(
+            "ax.set_title", "ax.plot([0, 1], [3, 4], label='curve')\n    ax.set_title"
+        )
+    )
+    (other,) = workspace.add_scripts([str(script)])
+    raw = {
+        "type": "set",
+        "component": "text",
+        "property": "content",
+        "value": "Updated",
+        "baseRevision": 1,
+        "nodeId": "figure/0/panel/0/title",
+    }
+    changed = client.post(
+        "/api/commands", json={"figureId": other["id"], "command": raw}
+    ).json()
+    assert changed["ok"], changed
+    raw.update(
+        nodeId="figure/0/panel/0/series/1",
+        component="stroke",
+        property="color",
+        value="#cc3344",
+        baseRevision=2,
+    )
+    changed = client.post(
+        "/api/commands", json={"figureId": other["id"], "command": raw}
+    ).json()
+    assert changed["ok"]
+    saved.write_text(
+        client.get("/api/source", params={"figure": other["id"], "r": 3}).text
+    )
+    catalog = workspace.catalog()
+    figures = plt.get_fignums()
+    with pytest.raises(ValueError, match="Edit 2: expected one match.*found 2"):
+        workspace.add_scripts([str(saved)])
+    assert workspace.catalog() == catalog
+    assert plt.get_fignums() == figures
+
+
+def test_undo_redo_style_keeps_revision_and_script_execution_scoped(tmp_path):
+    script = Path(make_script(tmp_path, count=1))
+    log = tmp_path / "runs"
+    script.write_text(
+        script.read_text()
+        + f"\nwith open({str(log)!r}, 'a') as log: log.write('run\\n')\n"
+    )
+    workspace = Workspace()
+    (figure,) = workspace.add_scripts([str(script)])
+    client = TestClient(create_app(workspace))
+
+    def change(command):
+        return client.post(
+            "/api/commands", json={"figureId": figure["id"], "command": command}
+        ).json()
+
+    color = {
+        "type": "set",
+        "nodeId": "figure/0/panel/0/series/0",
+        "component": "stroke",
+        "property": "color",
+        "value": "#cc1122",
+        "baseRevision": 1,
+    }
+    edited = change(color)["result"]
+    styled = change(
+        {
+            "type": "style",
+            "source": "molplot",
+            "name": "molplot",
+            "baseRevision": edited["revision"],
+        }
+    )["result"]
+    undone = change({"type": "undo", "baseRevision": styled["revision"]})["result"]
+    assert "#cc1122" in undone["view"]["svg"]
+    redone = change({"type": "redo", "baseRevision": undone["revision"]})["result"]
+    assert redone["style"]["current"] == styled["style"]["current"]
+    assert redone["revision"] > undone["revision"] > styled["revision"]
+    assert len(log.read_text().splitlines()) == 2
+    again = change({"type": "undo", "baseRevision": redone["revision"]})["result"]
+    branch = change({**color, "value": "#dd3344", "baseRevision": again["revision"]})[
+        "result"
+    ]
+    assert not branch["history"]["canRedo"]
+    assert change(color)["error"]["code"] == "stale_revision"
+def test_example_and_last_edit_lifetime():
+    client = TestClient(create_app())
+    assert client.get("/api/figures").json()["figures"] == []
+    example = client.post("/api/example").json()
+    assert client.post("/api/example").json()["id"] == example["id"]
+
+    def current():
+        return client.get("/api/result", params={"figure": example["id"]}).json()
+
+    def edit(command):
+        return client.post(
+            "/api/commands", json={"figureId": example["id"], "command": command}
+        ).json()
+
+    initial = current()
+    assert not initial["history"]["canUndo"]
+    root = initial["scene"]["root"]
+    old_width = root["components"]["layout"]["width"]
+    change = {
+        "type": "set",
+        "nodeId": root["id"],
+        "component": "layout",
+        "property": "width",
+    }
+    changed = edit({**change, "value": 7, "baseRevision": initial["revision"]})[
+        "result"
+    ]
+    assert current()["history"]["canUndo"]
+    assert not edit({**change, "value": -1, "baseRevision": changed["revision"]})["ok"]
+    assert not edit({"type": "undo", "baseRevision": initial["revision"]})["ok"]
+    restored = edit({"type": "undo", "baseRevision": changed["revision"]})["result"]
+    assert restored["revision"] > changed["revision"]
+    assert restored["scene"]["root"]["components"]["layout"]["width"] == old_width
+    assert not restored["history"]["canUndo"]

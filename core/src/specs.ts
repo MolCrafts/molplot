@@ -1,4 +1,5 @@
 import type { BarChartConfig, BarSeriesConfig } from "./bar_chart";
+import { unknownStatusMark } from "./figure_paint";
 import type { GanttChartConfig } from "./gantt_chart";
 import { type ChartTheme, fontScaleForHost, vegaConfig } from "./theme";
 import type { AxisConfig, LineChartConfig, ScatterChartConfig } from "./types";
@@ -18,8 +19,6 @@ export interface SpecSize {
   width?: number | "container";
   height?: number | "container";
 }
-
-const FALLBACK_STATUS_COLOR = "#a3a3a3";
 
 /** Continuous channels that can carry a scale binding. */
 export type ZoomChannel = "x" | "y";
@@ -467,9 +466,7 @@ export function ganttSpec(
     ...present.filter((g) => !order.includes(g)),
   ];
   const groupLabels = groups.map((g) => config.statusLabels?.[g] ?? g);
-  const colors = groups.map(
-    (g) => config.statusColors[g] ?? FALLBACK_STATUS_COLOR,
-  );
+  const colors = groups.map((g) => config.statusColors[g] ?? unknownStatusMark);
   const opacities = groups.map((g) => config.statusOpacity?.[g] ?? 1);
   const labelOrder = [...new Set(config.tasks.map((t) => t.label))];
 

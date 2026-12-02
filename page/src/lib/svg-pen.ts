@@ -1,3 +1,4 @@
+import { figurePaper, paperSelection } from "@/lib/figure-colors";
 import { SELECTION } from "@/lib/selection";
 
 /** SVG id for a Scene node. Must match Python `artist_gid`. */
@@ -36,8 +37,8 @@ export function pathVertices(d: string): { x: number; y: number }[] {
 
 export function sampleAnchors(
   vertices: readonly { x: number; y: number }[],
-  max = MAX_ANCHORS,
 ): { x: number; y: number }[] {
+  const max = MAX_ANCHORS;
   if (vertices.length <= max) return [...vertices];
   const out: { x: number; y: number }[] = [];
   const last = vertices.length - 1;
@@ -68,7 +69,6 @@ export function hitSvgSeries(
   clientX: number,
   clientY: number,
   nodeIds: readonly string[],
-  slopPx = 10,
 ): string | null {
   for (let i = nodeIds.length - 1; i >= 0; i -= 1) {
     const nodeId = nodeIds[i];
@@ -76,10 +76,10 @@ export function hitSvgSeries(
     if (!path) continue;
     const ctm = path.getScreenCTM();
     const scale = ctm ? Math.hypot(ctm.a, ctm.b) || 1 : 1;
-    const slop = (slopPx * 2) / scale;
+    const slop = 20 / scale;
     const probe = path.cloneNode(true) as SVGPathElement;
     probe.setAttribute("fill", "none");
-    probe.setAttribute("stroke", "#000");
+    probe.setAttribute("stroke", "currentColor");
     probe.setAttribute("stroke-width", String(slop));
     probe.setAttribute("stroke-linecap", "round");
     probe.setAttribute("stroke-linejoin", "round");
@@ -103,13 +103,12 @@ export function clearDatumHighlight(svg: SVGSVGElement): void {
   svg.querySelector(`#${DATUM_ID}`)?.remove();
 }
 
-/** Mark one vertex of a series path. Index matches the data-table row. */
+/** Draw the selection at the SVG path vertex with the selected row index. */
 export function paintDatumHighlight(
   svg: SVGSVGElement,
   path: SVGPathElement,
   index: number,
 ): void {
-  clearDatumHighlight(svg);
   const d = path.getAttribute("d");
   if (!d) return;
   const point = pathVertices(d)[index];
@@ -120,7 +119,7 @@ export function paintDatumHighlight(
   const clip = path.getAttribute("clip-path");
   if (clip) group.setAttribute("clip-path", clip);
   group.appendChild(
-    square(point.x, point.y, SELECTION.datum, SELECTION.accent, SELECTION.halo),
+    square(point.x, point.y, SELECTION.datum, paperSelection, figurePaper),
   );
   svg.append(group);
 }
@@ -148,12 +147,7 @@ function square(
  * Hairline overlay along the path centreline. Ignores the original stroke
  * width so a thick series still gets a 1px pen. Drawn on top of the artist.
  */
-export function paintPenSelection(
-  _svg: SVGSVGElement,
-  path: SVGPathElement,
-): void {
-  const root = path.ownerSVGElement;
-  if (root) clearPenSelection(root);
+export function paintPenSelection(path: SVGPathElement): void {
   const d = path.getAttribute("d");
   const parent = path.parentNode;
   if (!d || !parent) return;
@@ -176,18 +170,12 @@ export function paintPenSelection(
   };
 
   group.append(
-    hairline(SELECTION.halo, SELECTION.haloWidth),
-    hairline(SELECTION.accent, SELECTION.hairline),
+    hairline(figurePaper, SELECTION.haloWidth),
+    hairline(paperSelection, SELECTION.hairline),
   );
   for (const point of sampleAnchors(pathVertices(d))) {
     group.appendChild(
-      square(
-        point.x,
-        point.y,
-        SELECTION.vertex,
-        SELECTION.halo,
-        SELECTION.accent,
-      ),
+      square(point.x, point.y, SELECTION.vertex, figurePaper, paperSelection),
     );
   }
   parent.insertBefore(group, path.nextSibling);

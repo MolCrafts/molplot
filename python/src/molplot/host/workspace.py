@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import hashlib
+import json
 import os
 import secrets
 import threading
@@ -75,26 +77,81 @@ class Workspace:
         with self.lock:
             previous_cwd = os.getcwd()
             before = set(plt.get_fignums())
-            staged: list[tuple[Session, str]] = []
+            staged: list[tuple[Session, str, str]] = []
             directory = str(Path(cwd or previous_cwd).resolve(strict=True))
             try:
-                os.chdir(directory)
-                # One script must not change the defaults of the next script or another figure.
                 for script in scripts:
-                    path = str(Path(script).resolve(strict=True))
+                    os.chdir(directory)
+                    path = Path(script).resolve(strict=True)
+                    document = None
+                    working_dir = directory
+                    if path.name.endswith(".molplot.json"):
+                        document = json.loads(path.read_bytes())
+                        if (
+                            not isinstance(document, dict)
+                            or document.get("format") != "molplot.matplotlib/1"
+                        ):
+                            raise ValueError(f"Unknown MolPlot document format: {path}")
+                        working_dir = str(Path(document["cwd"]).resolve(strict=True))
+                        os.chdir(working_dir)
+                        path = Path(document["script"]).resolve(strict=True)
+                    source = path.read_bytes()
+                    fingerprint = hashlib.sha256(source).hexdigest()
+                    if document is not None and document.get("sha256") != fingerprint:
+                        raise ValueError(f"Source script changed: {path}")
                     with mpl.rc_context():
-                        figs = load_script(path)
+                        figs = load_script(str(path), source=source)
+                        if document is not None and document.get(
+                            "figureIndex"
+                        ) not in range(len(figs)):
+                            raise ValueError(f"Saved figure is missing from {path}.")
                         for index, fig in enumerate(figs):
-                            session = Session(fig, path, index)
-                            session.result_payload(
-                                "load"
-                            )  # refuse broken figures before changing the collection
+                            if (
+                                document is not None
+                                and index != document["figureIndex"]
+                            ):
+                                plt.close(fig)
+                                continue
+                            session = Session(
+                                fig, str(path), index, source_hash=fingerprint
+                            )
+                            initial = session.result_payload("load")
+                            session.figure_signature = hashlib.sha256(
+                                json.dumps(
+                                    [
+                                        fig.get_label(),
+                                        initial.get("datasets", []),
+                                        [
+                                            (
+                                                ax.get_title(),
+                                                ax.get_xlabel(),
+                                                ax.get_ylabel(),
+                                            )
+                                            for ax in fig.axes
+                                        ],
+                                    ],
+                                    sort_keys=True,
+                                    separators=(",", ":"),
+                                ).encode()
+                            ).hexdigest()
+                            if document is not None:
+                                if session.figure_signature != document.get(
+                                    "figureSignature"
+                                ):
+                                    raise ValueError(
+                                        f"Figure {index + 1} or its input data changed in {path}."
+                                    )
+                                session.replay(document["edits"])
                             title = fig.get_label() or next(
                                 (ax.get_title() for ax in fig.axes if ax.get_title()),
                                 "",
                             )
                             staged.append(
-                                (session, title or f"{Path(path).stem} · {index + 1}")
+                                (
+                                    session,
+                                    title or f"{path.stem} · {index + 1}",
+                                    working_dir,
+                                )
                             )
             except BaseException:
                 for number in set(plt.get_fignums()) - before:
@@ -103,8 +160,8 @@ class Workspace:
             finally:
                 os.chdir(previous_cwd)
             return [
-                self._entry(session, title, directory).metadata()
-                for session, title in staged
+                self._entry(session, title, working_dir).metadata()
+                for session, title, working_dir in staged
             ]
 
     @contextmanager

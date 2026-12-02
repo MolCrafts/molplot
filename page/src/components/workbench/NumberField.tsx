@@ -1,75 +1,53 @@
-import { Input } from "@molcrafts/ui";
-import type React from "react";
-import { useEffect, useState } from "react";
-import { cn } from "@/lib/utils";
+import { type InputProps, makeStyles } from "@fluentui/react-components";
+import { CommitInput } from "./CommitInput";
 
-export interface NumberFieldProps
+interface NumberFieldProps
   extends Omit<
-    React.ComponentProps<typeof Input>,
-    | "type"
-    | "value"
-    | "min"
-    | "max"
-    | "step"
-    | "onChange"
-    | "onBlur"
-    | "onKeyDown"
+    InputProps,
+    "value" | "type" | "onChange" | "min" | "max" | "step"
   > {
   value: number;
   min?: number;
   max?: number;
   step?: number;
-  /** Display transform. Size fields use two decimals; science fields use e-notation. */
   format?: (value: number) => string;
-  onChange: (value: number) => void;
+  onChange: (value: number) => Promise<boolean>;
 }
 
-/**
- * Inspector number draft. Compact because the property rows are a stated
- * space constraint. `format` keeps a text draft so scientific notation can
- * round-trip through the design Input.
- */
+const useStyles = makeStyles({
+  number: { textAlign: "right", fontVariantNumeric: "tabular-nums" },
+});
+
+/** Keep scientific precision while editing. The spinner step is only an increment. */
 export function NumberField({
   value,
   min,
   max,
   step,
-  format,
+  format = String,
   onChange,
-  className,
-  ...inputProps
+  ...props
 }: NumberFieldProps) {
-  const shown = format ? format(value) : String(value);
-  const [draft, setDraft] = useState(shown);
-  useEffect(() => setDraft(shown), [shown]);
-
-  const commit = () => {
-    let next = Number(draft);
-    if (!draft.trim() || !Number.isFinite(next)) next = value;
-    if (min !== undefined) next = Math.max(min, next);
-    if (max !== undefined) next = Math.min(max, next);
-    if (step !== undefined) next = Math.round(next / step) * step;
-    if (next !== value) onChange(next);
-    setDraft(format ? format(next) : String(next));
-  };
-
+  const styles = useStyles();
   return (
-    <Input
-      {...inputProps}
-      type={format ? "text" : "number"}
+    <CommitInput
+      {...props}
+      input={{ className: styles.number }}
+      type={format === String ? "number" : "text"}
       inputMode="decimal"
-      className={cn(
-        "h-control-compact w-16 shrink-0 px-2 text-label tabular-nums",
-        className,
-      )}
-      value={draft}
       min={min}
       max={max}
       step={step}
-      onChange={(event) => setDraft(event.target.value)}
-      onBlur={commit}
-      onKeyDown={(event) => {
-        if (event.key === "Enter") event.currentTarget.blur();
+      value={format(value)}
+      onCommit={async (draft) => {
+        const parsed = Number(draft);
+        if (!draft.trim() || !Number.isFinite(parsed)) return false;
+        const next = Math.max(
+          min ?? -Infinity,
+          Math.min(max ?? Infinity, parsed),
+        );
+        if (!(await onChange(next))) return false;
+        return format(next);
       }}
     />
   );

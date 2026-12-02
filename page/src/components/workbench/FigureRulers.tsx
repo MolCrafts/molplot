@@ -1,8 +1,13 @@
+import {
+  makeStyles,
+  mergeClasses,
+  tokens,
+  typographyStyles,
+} from "@fluentui/react-components";
 import type { JSX, ReactNode, RefObject } from "react";
 import { mmToPx, rulerTicks } from "@/lib/ruler";
-import { cn } from "@/lib/utils";
 
-export const RULER_PX = 20;
+const RULER_PX = 24;
 
 export function FigureRulers({
   widthMm,
@@ -21,28 +26,23 @@ export function FigureRulers({
   cursorYRef: RefObject<HTMLSpanElement | null>;
   children: ReactNode;
 }): JSX.Element {
+  const styles = useStyles();
   return (
-    <div
-      className="grid"
-      style={{
-        gridTemplateColumns: `${RULER_PX}px minmax(0, 1fr)`,
-        gridTemplateRows: `${RULER_PX}px max-content`,
-      }}
-    >
-      <div className="bg-canvas" />
+    <div className={styles.rulers}>
+      <div />
       <RulerTrack
         lengthMm={widthMm}
         lengthPx={widthPx}
         axis="x"
         cursorRef={cursorXRef}
-        className="border-b border-border"
+        className={styles.horizontal}
       />
       <RulerTrack
         lengthMm={heightMm}
         lengthPx={heightPx}
         axis="y"
         cursorRef={cursorYRef}
-        className="border-r border-border"
+        className={styles.vertical}
       />
       {children}
     </div>
@@ -60,14 +60,17 @@ function RulerTrack({
   lengthPx: number;
   axis: "x" | "y";
   cursorRef: RefObject<HTMLSpanElement | null>;
-  className?: string;
+  className: string;
 }): JSX.Element {
-  const ticks = rulerTicks(lengthMm);
+  const styles = useStyles();
+  const ticks = rulerTicks(lengthMm, lengthPx);
   const vertical = axis === "y";
   return (
     <div
-      aria-hidden
-      className={cn("relative overflow-hidden bg-canvas", className)}
+      data-ruler={axis}
+      role="img"
+      aria-label={`${vertical ? "Vertical" : "Horizontal"} ruler in millimetres`}
+      className={mergeClasses(styles.track, className)}
       style={
         vertical
           ? { width: RULER_PX, height: lengthPx }
@@ -81,7 +84,7 @@ function RulerTrack({
         return (
           <span
             key={`${axis}-${tick.mm}`}
-            className="absolute bg-muted-foreground/70"
+            className={styles.tick}
             style={
               vertical
                 ? {
@@ -101,23 +104,23 @@ function RulerTrack({
         );
       })}
       {ticks
-        .filter((tick) => tick.major && tick.mm !== 0)
+        .filter((tick) => tick.label)
         .map((tick) => {
           const pos = mmToPx(tick.mm, lengthMm, lengthPx);
           return (
             <span
               key={`${axis}-label-${tick.mm}`}
-              className="absolute font-mono text-[9px] leading-none text-muted-foreground"
+              className={styles.label}
               style={
                 vertical
                   ? {
                       top: pos,
-                      right: 9,
-                      transform: "translate(50%, -50%) rotate(-90deg)",
+                      left: 8,
+                      transform: "translate(-50%, -50%) rotate(-90deg)",
                     }
                   : {
                       left: pos,
-                      top: 2,
+                      bottom: 9,
                       transform: "translateX(-50%)",
                     }
               }
@@ -128,7 +131,7 @@ function RulerTrack({
         })}
       <span
         ref={cursorRef}
-        className="pointer-events-none absolute bg-accent"
+        className={styles.cursor}
         hidden
         style={
           vertical
@@ -139,3 +142,36 @@ function RulerTrack({
     </div>
   );
 }
+
+const useStyles = makeStyles({
+  rulers: {
+    display: "grid",
+    gridTemplateColumns: `${RULER_PX}px minmax(0,1fr)`,
+    gridTemplateRows: `${RULER_PX}px max-content`,
+  },
+  horizontal: {
+    borderBottom: `${tokens.strokeWidthThin} solid ${tokens.colorNeutralStroke2}`,
+  },
+  vertical: {
+    borderRight: `${tokens.strokeWidthThin} solid ${tokens.colorNeutralStroke2}`,
+  },
+  track: {
+    position: "relative",
+    overflow: "hidden",
+    backgroundColor: tokens.colorNeutralBackground3,
+  },
+  tick: {
+    position: "absolute",
+    backgroundColor: tokens.colorNeutralForeground3,
+  },
+  label: {
+    position: "absolute",
+    ...typographyStyles.caption1,
+    color: tokens.colorNeutralForeground2,
+  },
+  cursor: {
+    position: "absolute",
+    pointerEvents: "none",
+    backgroundColor: tokens.colorCompoundBrandStroke,
+  },
+});

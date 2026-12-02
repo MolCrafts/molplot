@@ -614,6 +614,28 @@ def test_axis_ticks_labels_format_and_scale():
     assert ax.get_xscale() == "log"
 
 
+def test_edit_visible_tick_labels_preserves_offscreen_ticks_and_inverted_limits():
+    fig, ax = plt.subplots()
+    ax.set_xticks([-1, 0, 1, 2], labels=["before", "zero", "one", "after"])
+    ax.set_xlim(1.1, -0.1)
+    ax.tick_params(axis="x", labeltop=True, labelbottom=False)
+    engine = MatplotlibEngine(fig)
+    axis = next(
+        n for n in find_by_role(engine.reflect().root, "axis") if n.id.endswith("/x")
+    )
+    assert axis.components.axis.ticks == [0, 1]
+    assert axis.components.axis.tickLabels == ["zero", "one"]
+    result = _apply(engine, axis, "axis", "tickLabels", ["low", "high"])
+    assert result.ok, result.error
+    assert list(ax.get_xlim()) == pytest.approx([1.1, -0.1])
+    assert [label.get_text() for label in ax.get_xticklabels()] == [
+        "before",
+        "low",
+        "high",
+        "after",
+    ]
+
+
 def test_figure_size_and_panel_limits_round_trip():
     fig, ax = plt.subplots(figsize=(3.4, 2.5))
     ax.plot([0, 1], [0, 1])
@@ -723,3 +745,28 @@ def test_legend_bbox_still_present_when_moved_off_figure():
     moved = find_node(result.result.scene.root, legend.id).components.geometry.bbox
     assert moved is not None
     assert moved.x < 0.05 or moved.y < 0.05
+
+
+def test_failed_render_restores_curve_and_revision(monkeypatch):
+    fig, ax = plt.subplots()
+    (line,) = ax.plot([0, 1], [1, 2], color="#112233", label="sample")
+    legend = ax.legend()
+    engine = MatplotlibEngine(fig)
+    (series,) = find_by_role(engine.reflect().root, "series")
+    revision = engine.revision()
+
+    def fail_render():
+        raise RuntimeError("render failed")
+
+    with monkeypatch.context() as patch:
+        patch.setattr(engine, "render", fail_render)
+        applied = engine.apply(
+            SetCommand(series.id, "stroke", "color", "#cc3344", revision), "change"
+        )
+
+    assert not applied.ok
+    assert applied.error.code == "apply_failed"
+    assert engine.revision() == revision
+    assert to_hex(line.get_color()) == "#112233"
+    assert to_hex(legend.get_lines()[0].get_color()) == "#112233"
+    assert b"#112233" in engine.export("svg")

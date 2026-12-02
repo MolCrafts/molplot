@@ -35,6 +35,13 @@ repos:
         pass_filenames: false
         stages: [pre-commit]
 
+      - id: editor-conformance
+        name: Fluent editor conformance
+        entry: npm run conformance -w page
+        language: system
+        pass_filenames: false
+        stages: [pre-commit]
+
       - id: test-core
         name: core tests (rstest)
         entry: npm run test:core

@@ -22,6 +22,7 @@
     "apply_failed",
     "not_implemented"
   ],
+  "historyAction": ["undo", "redo"],
   "commandType": ["set"],
   "viewKind": ["svg"],
   "components": {

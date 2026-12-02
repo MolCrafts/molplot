@@ -3,8 +3,7 @@ import type { ThemeMode } from "./types";
 
 /**
  * Categorical palette — scienceplots' standard seven-colour "science" cycle.
- * Re-exported for API compatibility with the former plotly build; the
- * authoritative copy now lives in `presets/molplot.json` and flows through
+ * The authoritative copy lives in `presets/molplot.json` and flows through
  * {@link getPreset}.
  */
 export const CHART_PALETTE: readonly string[] = getPreset().palette.categorical;
@@ -56,7 +55,8 @@ function documentPrefersDark(): boolean {
  * Read type / ink from the surrounding page so docs charts match body copy
  * instead of a frozen paper × 3× scale.
  *
- * Prefer `.md-typeset` (Material / Zensical article) when present.
+ * Read article typography from the containing prose and ink at the plot
+ * surface, where a report may establish its own publication paper.
  */
 export function readHostStyle(el: HTMLElement | null | undefined): HostStyle {
   if (!el || typeof getComputedStyle === "undefined") {
@@ -71,7 +71,7 @@ export function readHostStyle(el: HTMLElement | null | undefined): HostStyle {
   return {
     fontSizePx: Number.isFinite(fontSizePx) && fontSizePx > 0 ? fontSizePx : 13,
     fontFamily: cs.fontFamily?.trim() || null,
-    color: cs.color?.trim() || null,
+    color: getComputedStyle(el).color?.trim() || null,
   };
 }
 

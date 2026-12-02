@@ -4,11 +4,14 @@ export default defineConfig({
   lib: [
     {
       format: "esm",
-      bundle: false,
+      bundle: true,
       dts: true,
       source: {
-        // Sources only (`tests/` lives outside; do not put `*.test.ts` under src/).
-        entry: { index: "./src/**" },
+        // Bundle the vendored preview into a lazy chunk for npm consumers.
+        entry: { index: "./src/index.ts" },
+      },
+      tools: {
+        rspack: { module: { parser: { javascript: { importMeta: false } } } },
       },
       output: {
         target: "web",
@@ -31,11 +34,18 @@ export default defineConfig({
       // so vega/vega-lite/vega-embed are actually bundled into this artifact
       // (the dynamic import is still code-split into a lazy chunk).
       autoExternal: false,
+      tools: {
+        rspack: { module: { parser: { javascript: { importMeta: false } } } },
+      },
       source: {
         entry: { elements: "./src/element_entry.ts" },
+        // A browser bundle: React (the preview header) reads NODE_ENV, and
+        // there is no `process` in a page.
+        define: { "process.env.NODE_ENV": JSON.stringify("production") },
       },
       output: {
         target: "web",
+        minify: true,
       },
     },
   ],

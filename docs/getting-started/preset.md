@@ -1,11 +1,11 @@
 # Preset
 
-A browser chart and a matplotlib figure each pick fonts and colours on their
+A browser chart and a matplotlib figure each pick fonts and colors on their
 own, so “the same plot” is two restyles. The preset is the shared token file
 both sides compile from: palette, type scale, grid, light and dark.
 
 Two names ship. `molplot` is the default. `molplot-paper` is tighter, for a
-single journal column — same colours, smaller type and markers, higher DPI.
+single journal column — same colors, smaller type and markers, higher DPI.
 
 ```python
 molplot.use("molplot")
@@ -23,6 +23,6 @@ Python and `theme="dark"` (or `"auto"`) on the web.
 | Marker | 6 | 3 |
 | Figure / DPI | 3.5 × 2.625 in / 400 | 3.3 × 2.5 in / 600 |
 
-Both use Times and the scienceplots seven-colour cycle (`#0c5da5` …). To
+Both use Times and the scienceplots seven-color cycle (`#0c5da5` …). To
 change those, edit `presets/<name>.json` and run `npm run build:presets`.
 Commit the generated files — CI fails if they drift.

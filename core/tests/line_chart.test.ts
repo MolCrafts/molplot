@@ -42,6 +42,50 @@ describe("LineChart", () => {
     chart.dispose();
   });
 
+  it("keeps streamed rows and edits on the mounted chart across resize and undo", async () => {
+    const chart = new LineChart(container, { series: [{ id: "a" }] });
+    const reader = await chart.figureSession();
+    await chart.appendPoint("a", { x: 1, y: 2 });
+    const writer = await chart.figureSession("edit");
+    expect(writer.id).toBe(reader.id);
+    const start = await reader.read();
+    const command = {
+      type: "set" as const,
+      component: "stroke" as const,
+      nodeId: "figure/0/panel/0/series/0",
+      property: "width",
+      value: 5,
+      baseRevision: start.revision,
+    };
+    expect((await reader.apply(command, "readonly")).error?.code).toBe(
+      "not_editable",
+    );
+    expect((await writer.apply(command, "width")).ok).toBe(true);
+    await chart.appendPoint("a", { x: 2, y: 4 });
+    await chart.resize();
+    expect(fake.specs.at(-1)).toMatchObject({
+      layer: expect.arrayContaining([
+        expect.objectContaining({
+          mark: expect.objectContaining({ strokeWidth: 5 }),
+        }),
+      ]),
+    });
+    expect(fake.data.table).toHaveLength(2);
+    const result = await reader.read();
+    expect(result.revision).toBe(start.revision + 2);
+    expect(
+      (
+        await writer.apply(
+          { type: "undo", baseRevision: result.revision },
+          "undo",
+        )
+      ).ok,
+    ).toBe(true);
+    expect(fake.data.table).toHaveLength(2);
+    chart.dispose();
+    await expect(reader.read()).rejects.toThrow("closed");
+  });
+
   it("enforces the sliding window", async () => {
     const chart = new LineChart(container, {
       series: [{ id: "a" }],

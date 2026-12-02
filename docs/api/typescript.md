@@ -29,4 +29,6 @@ npm install @molcrafts/molplot
 
 ## Element
 
-`defineMolplotChart()`. `parseSpec` / `readSpec`. Attributes: `preset`, `theme`, `interactive`, `width`, `aspect`, `spec`. Events: `molplot:ready`, `molplot:error`.
+`defineMolplotChart()` registers the element. Use `parseSpec` to read its specification. Attributes include `preset`, `theme`, `interactive`, `width`, `aspect`, `spec`, and `mode` (`readonly` by default or `edit`). The chart fills its host. It emits `molplot:ready` and `molplot:error`.
+
+Report plots use publication paper in both themes. The MolCrafts preview header from `@molcrafts/ui/preview` includes view controls and an export action. Export image provides manual and automatic cropping, output dimensions and a choice of PNG, SVG, JPEG or WebP. PNG and JPEG support export DPI. The MolPlot workbench downloads Matplotlib figures in the formats supplied by its Python backend, including PDF.

@@ -2,11 +2,13 @@
   "extends": "../tsconfig.base.json",
   "compilerOptions": {
     "jsx": "react-jsx",
-    "types": ["react", "react-dom"],
+    "noUnusedLocals": true,
+    "noUnusedParameters": true,
+    "types": ["react", "react-dom", "node"],
     "paths": {
       "@/*": ["./src/*"],
       "@molcrafts/molplot/semantic": ["../core/src/semantic/generated.ts"]
     }
   },
-  "include": ["src", "tests"]
+  "include": ["src", "tests", "e2e", "*.config.ts"]
 }

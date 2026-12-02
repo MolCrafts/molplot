@@ -92,9 +92,7 @@ def _collapse_opacity(node: Node) -> None:
         if appearance and appearance.get("opacity") == "editable":
             appearance["opacity"] = "readonly"
     elif (
-        stroke == "editable"
-        and appearance
-        and appearance.get("opacity") == "editable"
+        stroke == "editable" and appearance and appearance.get("opacity") == "editable"
     ):
         appearance["opacity"] = "readonly"
     for child in node.children:
@@ -128,17 +126,28 @@ def _axis_format(axis: Any) -> str:
     return "auto"
 
 
-def _axis_ticks(axis: Any) -> tuple[list[float], list[str]]:
-    locs = [float(v) for v in axis.get_majorticklocs()]
-    vmin, vmax = (float(v) for v in axis.get_view_interval())
-    lo, hi = (min(vmin, vmax), max(vmin, vmax))
-    ticks = [t for t in locs if lo - 1e-12 <= t <= hi + 1e-12]
-    labels = [tick.get_text() for tick in axis.get_majorticklabels()]
-    if len(labels) < len(ticks):
-        labels = labels + [""] * (len(ticks) - len(labels))
-    elif len(labels) > len(ticks):
-        labels = labels[: len(ticks)]
-    return ticks, labels
+def _axis_ticks(axis: MplAxis) -> list[tuple[float, str, bool]]:
+    """Major tick locations and their own labels, in locator order."""
+    locations = axis.get_majorticklocs()
+    labels = axis.get_major_formatter().format_ticks(locations)
+    transform = axis.get_transform()
+    lo, hi = sorted(transform.transform(axis.get_view_interval()))
+    # Matplotlib includes ticks at a view limit to within 1e-10 of the span.
+    margin = (hi - lo) * 1e-10
+    return [
+        (
+            float(loc),
+            label if tick.label1.get_visible() or tick.label2.get_visible() else "",
+            bool(lo - margin <= pos <= hi + margin),
+        )
+        for loc, label, tick, pos in zip(
+            locations,
+            labels,
+            axis.get_major_ticks(len(locations)),
+            transform.transform(locations),
+            strict=True,
+        )
+    ]
 
 
 def _set_axis_formatter(axis: Any, kind: str) -> None:
@@ -309,6 +318,24 @@ class MatplotlibEngine:
         self._rev = revision
         self._handles: dict[str, Any] = {}
         self._diagnostics = Diagnostics()
+
+    def fork(self, revision: int) -> MatplotlibEngine:
+        """A private Figure copy for history replay, detached from pyplot's registry."""
+        from copy import deepcopy
+
+        from matplotlib import pyplot as plt
+        from matplotlib.backends.backend_agg import FigureCanvasAgg
+
+        copies = []
+        for figure in self._figs:
+            copied = deepcopy(figure)
+            plt.close(copied)
+            FigureCanvasAgg(copied)
+            copies.append(copied)
+        return MatplotlibEngine(copies, revision=revision)
+    @property
+    def figures(self) -> list[Any]:
+        return self._figs
 
     def revision(self) -> int:
         return self._rev
@@ -578,13 +605,13 @@ class MatplotlibEngine:
             text, typography, geometry, extra = self._text_state(label)
             editability.update(extra)
         vmin, vmax = (float(v) for v in axis.get_view_interval())
-        ticks, labels = _axis_ticks(axis)
+        visible = [(loc, label) for loc, label, in_view in _axis_ticks(axis) if in_view]
         scale = ax.get_xscale() if name == "x" else ax.get_yscale()
         axis_state = Axis(
             min=float(vmin),
             max=float(vmax),
-            ticks=ticks,
-            tickLabels=labels,
+            ticks=[loc for loc, _ in visible],
+            tickLabels=[label for _, label in visible],
             format=_axis_format(axis),
             scale=str(scale),
         )
@@ -918,7 +945,15 @@ class MatplotlibEngine:
             dataset = self._line_dataset(node_id, obj)
             if dataset is not None:
                 datasets.append(dataset)
-        return {"paths": paths, "datasets": datasets}
+        return {
+            "paths": paths,
+            "datasets": datasets,
+            "figureDpi": {
+                node_id: float(artist.dpi)
+                for node_id, artist in self._handles.items()
+                if isinstance(artist, Figure)
+            },
+        }
 
     def _line_path(self, line: Line2D) -> list[dict[str, float]]:
         ax = line.axes
@@ -1251,20 +1286,26 @@ class MatplotlibEngine:
             self._apply_set(handle, command.component, command.property, command.value)
             if isinstance(handle, Line2D):
                 self._sync_legend(handle)
+            self._ensure_drawn(self._fig_of(handle))
+            result = render_result(self, request_id)
         except Exception as exc:
             if previous is not None:
                 try:
                     self._apply_set(
                         handle, command.component, command.property, previous
                     )
-                except Exception:
-                    pass
+                    if isinstance(handle, Line2D):
+                        self._sync_legend(handle)
+                except Exception as rollback_error:
+                    return fail(
+                        request_id,
+                        "apply_failed",
+                        f"{exc}; rollback failed: {rollback_error}",
+                    )
             return fail(request_id, "apply_failed", str(exc))
-        # Empty title/annotation text drops the node. That is a successful edit:
-        # publish the new scene so the client does not keep a stale revision.
-        self._ensure_drawn(self._fig_of(handle))
         self._rev += 1
-        return ok(request_id, render_result(self, request_id))
+        result.revision = self._rev
+        return ok(request_id, result)
 
     def _apply_set(self, handle: Any, component: str, prop: str, value: Any) -> None:
         if component == "stroke":
@@ -1446,15 +1487,25 @@ class MatplotlibEngine:
         if prop == "tickLabels":
             labels = parse_tick_labels(value)
             if labels is None:
-                raise ValueError("tickLabels")
+                raise ValueError("Tick labels must be a list of text values.")
             if not labels:
                 _set_axis_formatter(handle, "auto")
                 return
-            ticks = [float(v) for v in handle.get_majorticklocs()]
-            if len(labels) != len(ticks):
-                raise ValueError("tickLabels")
-            handle.set_ticks(ticks)
-            handle.set_ticklabels(labels)
+            ticks = _axis_ticks(handle)
+            visible_count = sum(in_view for _, _, in_view in ticks)
+            if len(labels) != visible_count:
+                raise ValueError(
+                    f"Expected {visible_count} tick labels, received {len(labels)}."
+                )
+            # Keep off-screen ticks and the view limits (set_ticks expands the view).
+            handle.set_major_locator(mticker.FixedLocator([loc for loc, _, _ in ticks]))
+            replacements = iter(labels)
+            handle.set_ticklabels(
+                [
+                    next(replacements) if in_view else label
+                    for _, label, in_view in ticks
+                ]
+            )
             return
         if prop == "format":
             kind = parse_name(value)

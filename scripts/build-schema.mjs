@@ -164,6 +164,12 @@ export interface SetCommand {
 
 export type Command = SetCommand;
 
+export type HistoryAction = ${union(model.historyAction)};
+export interface HistoryCommand {
+  readonly type: HistoryAction;
+  readonly baseRevision: number;
+}
+
 export interface ApplyError {
   readonly code: ApplyErrorCode;
   readonly message: string;
@@ -215,6 +221,7 @@ ${pyLiteral("TraversalStatus", model.traversalStatus)}
 ${pyLiteral("EngineId", model.engineId)}
 ${pyLiteral("ApplyErrorCode", model.applyErrorCode)}
 ${pyLiteral("CommandType", model.commandType)}
+${pyLiteral("HistoryAction", model.historyAction)}
 ${pyLiteral("ViewKind", model.viewKind)}
 
 ROLES: tuple[Role, ...] = (${model.role.map((v) => `"${v}"`).join(", ")},)

@@ -204,3 +204,71 @@ describe("VegaEngine", () => {
     ).toBe(true);
   });
 });
+
+it("publishes one concurrent write per revision and drops redo on a new branch", async () => {
+  const engine = new VegaEngine(constantLine);
+  const node = findByRole(engine.reflect().root, "series")[0];
+  const set = {
+    type: "set" as const,
+    nodeId: node.id,
+    component: "stroke" as const,
+    property: "color",
+    value: "#ab0011",
+    baseRevision: engine.revision(),
+  };
+  const results = await Promise.all([
+    engine.apply(set, "one"),
+    engine.apply({ ...set, value: "#cc1234" }, "two"),
+  ]);
+  expect(results.filter((r) => r.ok)).toHaveLength(1);
+  expect(results.find((r) => !r.ok)?.error?.code).toBe("stale_revision");
+  const undo = await engine.apply(
+    { type: "undo", baseRevision: engine.revision() },
+    "undo",
+  );
+  expect(undo.ok).toBe(true);
+  expect(JSON.parse(engine.source(engine.revision()))).toEqual(constantLine);
+  expect(engine.historyState.canRedo).toBe(true);
+  expect(
+    (await engine.apply({ ...set, baseRevision: engine.revision() }, "branch"))
+      .ok,
+  ).toBe(true);
+  expect(engine.historyState.canRedo).toBe(false);
+  expect((await engine.apply(set, "one")).error?.code).toBe("stale_revision");
+});
+
+it("restores the mounted source when capturing a staged edit fails", async () => {
+  const original = structuredClone(constantLine);
+  let source = original;
+  let captures = 0;
+  const engine = new VegaEngine(
+    {},
+    {
+      source: () => source,
+      snapshot: () => source,
+      marks: () => [],
+      draw: async (project) => {
+        source = project(original) as typeof original;
+      },
+      capture: async () => {
+        if (++captures === 1) throw new Error("Capture failed");
+        return "<svg/>";
+      },
+    },
+  );
+  const command = {
+    type: "set" as const,
+    component: "stroke" as const,
+    property: "color",
+    value: "#0aaabb",
+    nodeId: "figure/0/panel/0/series/0",
+    baseRevision: 1,
+  };
+  expect((await engine.apply(command, "first")).error?.code).toBe(
+    "apply_failed",
+  );
+  expect(source).toEqual(original);
+  expect(engine.revision()).toBe(1);
+  expect(engine.historyState.canUndo).toBe(false);
+  expect((await engine.apply(command, "retry")).ok).toBe(true);
+});

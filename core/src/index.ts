@@ -1,3 +1,9 @@
+export type {
+  FigureMode,
+  VegaFigureResult,
+  VegaFigureSession,
+} from "./figure_session";
+
 // Chart classes (imperative, framework-agnostic) ---------------------------
 
 export type {

@@ -15,7 +15,7 @@ from starlette.types import Lifespan
 
 from molplot.host.session import Session  # compatibility for existing embedded hosts
 from molplot.host.workspace import FigureNotFound, Workspace
-from molplot.semantic.codec import apply_result_to_json, command_from_json
+from molplot.semantic.codec import apply_result_to_json
 from molplot.semantic.engine import fail
 
 STATIC = Path(__file__).parent / "static"
@@ -44,6 +44,7 @@ def create_app(
     session: Session | Workspace | None = None,
     *,
     lifespan: Lifespan[FastAPI] | None = None,
+    readonly: bool = False,
 ) -> FastAPI:
     workspace = session if isinstance(session, Workspace) else Workspace(session)
     app = FastAPI(
@@ -66,7 +67,7 @@ def create_app(
 
     @app.get("/api/figures")
     def figures() -> dict[str, Any]:
-        return workspace.catalog()
+        return {**workspace.catalog(), "readonly": readonly}
 
     @app.post("/api/figures")
     def add_figures(
@@ -83,43 +84,62 @@ def create_app(
             raise HTTPException(status_code=400, detail=str(exc)) from exc
         return {**workspace.catalog(), "added": added}
 
+    @app.post("/api/example")
+    def open_example() -> dict[str, Any]:
+        if readonly:
+            raise HTTPException(status_code=403, detail="This workbench is read-only.")
+        with workspace.lock:
+            sample = Path(__file__).with_name("example_figure.py")
+            for entry in workspace.entries.values():
+                if entry.session.script == str(sample):
+                    return entry.metadata()
+            return workspace.add_scripts([str(sample)], str(sample.parent))[0]
+
     @app.get("/api/result")
     def get_result(
         request_id: str = Query("result", alias="requestId"), figure: str | None = None
     ) -> dict[str, Any]:
         with workspace.operation(figure) as entry:
-            return {**entry.session.result_payload(request_id), "figureId": entry.id}
+            return {
+                **entry.session.result_payload(request_id),
+                "figureId": entry.id,
+                "readonly": readonly,
+            }
 
     @app.post("/api/commands")
     def post_command(body: CommandRequest) -> dict[str, Any]:
         with workspace.operation(body.figureId) as entry:
+            if readonly:
+                return apply_result_to_json(
+                    fail(body.requestId, "not_editable", "This workbench is read-only.")
+                )
             current = entry.session
             raw = body.command or {}
-            if raw.get("type") == "style":
-                rc = raw.get("rc")
-                result = current.apply_style(
-                    body.requestId,
-                    str(raw.get("source") or ""),
-                    str(raw.get("name") or ""),
-                    rc if isinstance(rc, dict) else None,
-                )
-            else:
-                try:
-                    command = command_from_json(raw)
-                except (KeyError, TypeError, ValueError) as exc:
-                    return apply_result_to_json(
-                        fail(body.requestId, "invalid_value", str(exc))
-                    )
-                result = apply_result_to_json(
-                    current.engine.apply(command, body.requestId)
-                )
-                if result.get("result"):
-                    current._decorate(result["result"])
+            if (
+                "requestId" not in body.model_fields_set
+                and raw.get("type") == "style"
+                and raw.get("baseRevision") is None
+            ):
+                raw = {**raw, "baseRevision": current.engine.revision()}
+            result = current.apply(raw, body.requestId)
             result["script"] = current.script
             result["figureId"] = entry.id
             if result.get("result"):
                 result["result"]["figureId"] = entry.id
             return result
+
+    @app.get("/api/source")
+    def source(figure: str, r: int) -> Response:
+        from fastapi.responses import JSONResponse
+
+        with workspace.operation(figure) as entry:
+            if entry.session.engine.revision() != r:
+                raise HTTPException(status_code=409, detail="stale_revision")
+            try:
+                document = {**entry.session.document(), "cwd": entry.cwd}
+            except ValueError as exc:
+                raise HTTPException(status_code=409, detail=str(exc)) from exc
+            return JSONResponse(document)
 
     @app.get("/api/export/{fmt}")
     def export(
@@ -132,6 +152,8 @@ def create_app(
         if kind not in EXPORT_MEDIA:
             raise HTTPException(status_code=404, detail=f"unsupported format {fmt}")
         with workspace.operation(figure) as entry:
+            if revision is not None and revision != entry.session.engine.revision():
+                raise HTTPException(status_code=409, detail="stale_revision")
             data = entry.session.engine.export(kind)
             filename = f"{entry.session.stem}.{kind}"
         return Response(

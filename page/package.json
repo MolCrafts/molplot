@@ -1,5 +1,6 @@
 {
   "name": "page",
+  "license": "BSD-3-Clause",
   "version": "0.1.6",
   "private": true,
   "type": "module",

@@ -153,9 +153,10 @@ def line_spec(
         line_mark["opacity"] = opacities[0] if opacities else 1
     line_encoding: dict[str, Any] = {"color": color_enc, "detail": {"field": "s", "type": "nominal"}}
     if not uniform_width:
-        line_encoding["strokeWidth"] = {"field": "key", "type": "nominal", "scale": {"domain": keys, "range": widths}, "legend": None}
+        # Ordinal: the domain fixes the order (nominal makes Vega-Lite warn).
+        line_encoding["strokeWidth"] = {"field": "key", "type": "ordinal", "scale": {"domain": keys, "range": widths}, "legend": None}
     if not uniform_opacity:
-        line_encoding["opacity"] = {"field": "key", "type": "nominal", "scale": {"domain": keys, "range": opacities}, "legend": None}
+        line_encoding["opacity"] = {"field": "key", "type": "ordinal", "scale": {"domain": keys, "range": opacities}, "legend": None}
 
     spec = _base(preset, mode, width, height)
     spec.update(

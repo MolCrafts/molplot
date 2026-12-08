@@ -343,12 +343,16 @@ export abstract class VegaChart {
     this.result?.view.finalize();
     this.result = null;
     this.rendered = null;
-    const result = (await this.embed(this.container, spec as never, {
-      actions: false,
-      // Canvas only — SVG is never used (perf + consistent hit-testing).
-      renderer: "canvas",
-      tooltip: true,
-    })) as unknown as EmbedResult;
+    const result = (await this.embed(
+      this.container,
+      withRows(spec, this.datasets()) as never,
+      {
+        actions: false,
+        // Canvas only — SVG is never used (perf + consistent hit-testing).
+        renderer: "canvas",
+        tooltip: true,
+      },
+    )) as unknown as EmbedResult;
     this.pinHostLayout();
     if (this.disposed) {
       result.view.finalize();
@@ -555,4 +559,24 @@ export abstract class VegaChart {
       attributeFilter: ["class"],
     });
   }
+}
+
+/**
+ * `spec` with the current rows as Vega-Lite `datasets`, so the first run sees
+ * them: a named source embedded empty has no extent, and Vega warns
+ * "Infinite extent" once per channel and layer before `feed` fills it. The
+ * spec's own datasets win; `lastSpec` keeps the spec without rows.
+ */
+function withRows(
+  spec: VegaLiteSpec,
+  rows: Record<string, unknown[]>,
+): VegaLiteSpec {
+  const own = (spec as { datasets?: Record<string, unknown[]> }).datasets ?? {};
+  const seeded = Object.fromEntries(
+    Object.entries(rows).filter(
+      ([name, values]) => values.length > 0 && !(name in own),
+    ),
+  );
+  if (Object.keys(seeded).length === 0) return spec;
+  return { ...spec, datasets: { ...seeded, ...own } } as VegaLiteSpec;
 }

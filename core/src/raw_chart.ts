@@ -8,6 +8,7 @@ import {
 } from "./specs";
 import { type ChartTheme, fontScaleForHost, vegaConfig } from "./theme";
 import type { ThemeMode } from "./types";
+import { materializeData } from "./vega_data";
 
 /**
  * Render a plain Vega-Lite top-level spec. Labels/rules are ordinary VL marks
@@ -26,6 +27,7 @@ export interface RawChartConfig {
 
 export class RawChart extends VegaChart {
   private spec: VegaLiteSpec = {};
+  private loaded?: Promise<VegaLiteSpec>;
   private interactive = true;
   private aspectRatio = 4 / 3;
 
@@ -40,6 +42,9 @@ export class RawChart extends VegaChart {
   }
 
   private applyConfig(config: RawChartConfig): void {
+    if (this.spec !== config.spec) this.loaded = undefined;
+    this.presetName = config.preset;
+    this.setThemeMode(config.theme ?? "auto");
     this.spec = (config.spec ?? {}) as VegaLiteSpec;
     this.interactive = config.interactive ?? true;
     this.aspectRatio = config.aspectRatio ?? 4 / 3;
@@ -57,12 +62,17 @@ export class RawChart extends VegaChart {
     return super.resizeChanged(previous, next);
   }
 
-  protected buildSpec(
+  protected buildSpec(): Promise<VegaLiteSpec> {
+    this.loaded ??= materializeData(this.spec);
+    return this.loaded;
+  }
+
+  protected prepareSpec(
+    spec: VegaLiteSpec,
     theme: ChartTheme,
     sizeHint: { width: number; height: number },
   ): VegaLiteSpec {
     const scale = fontScaleForHost(sizeHint.width, theme.hostFontPx);
-    const spec = { ...(this.spec ?? {}) } as VegaLiteSpec;
     const channels = this.interactive ? continuousChannels(spec) : [];
     const derivedHeight = Math.max(
       1,
@@ -81,16 +91,27 @@ export class RawChart extends VegaChart {
       ? deepMergeConfig(baseConfig, stripFrozenTypeSizes(authorConfig))
       : baseConfig;
 
+    const {
+      width: _authorWidth,
+      height: _authorHeight,
+      autosize: _authorAutosize,
+      ...rest
+    } = spec;
+    // Host size is applied after the author spec. A numeric height in the
+    // spec (the paper default) must not leave a band under the plot.
     const base: VegaLiteSpec = {
       $schema: VL_SCHEMA,
+      ...rest,
       width: sizeHint.width,
       height,
       autosize: { type: "fit", contains: "padding" },
-      ...spec,
       config,
     };
 
-    if (channels.length === 0) return base;
+    const explorable = this.interactive
+      ? withSeriesToggle(withTooltip(base))
+      : base;
+    if (channels.length === 0) return explorable;
 
     const zoom = interactionParams(channels);
     const layers = Array.isArray(spec.layer)
@@ -112,10 +133,93 @@ export class RawChart extends VegaChart {
     }
 
     return {
-      ...base,
-      params: mergeZoomParams(spec.params, zoom),
+      ...explorable,
+      params: mergeZoomParams(explorable.params, zoom),
     };
   }
+}
+
+type ChannelDef = {
+  field?: string;
+  type?: string;
+  title?: unknown;
+  axis?: { title?: unknown } | null;
+  legend?: { title?: unknown } | null;
+};
+
+/** The name a reader sees for a channel: its title, its axis or legend title, then the field. */
+export function channelTitle(def: ChannelDef, fallback: string): string {
+  for (const title of [def.title, def.axis?.title, def.legend?.title]) {
+    if (typeof title === "string" && title.trim() !== "") return title;
+  }
+  return fallback;
+}
+
+/**
+ * Hovering a mark shows its encoded values under the titles the reader
+ * sees on the axes and legend, unless the author chose a tooltip.
+ */
+function withTooltip(spec: VegaLiteSpec): VegaLiteSpec {
+  const encoding = spec.encoding as
+    | Record<string, ChannelDef | undefined>
+    | undefined;
+  if (!encoding || encoding.tooltip !== undefined || spec.mark === undefined)
+    return spec;
+  const tooltip = (["x", "y", "color"] as const).flatMap((channel) => {
+    const def = encoding[channel];
+    if (!def?.field) return [];
+    const title = channelTitle(def, channel === "color" ? "series" : def.field);
+    return [
+      {
+        field: def.field,
+        type: def.type ?? "nominal",
+        title,
+        ...(def.type === "quantitative" && { format: ".4~g" }),
+      },
+    ];
+  });
+  return tooltip.length === 0
+    ? spec
+    : { ...spec, encoding: { ...encoding, tooltip } };
+}
+
+export const SERIES_PARAM = "series";
+
+/**
+ * Clicking a legend entry, or a mark, dims the other series (shift-click
+ * adds; clicking empty space clears). View
+ * state only: the data and the spec are unchanged, and a re-render clears it.
+ */
+function withSeriesToggle(spec: VegaLiteSpec): VegaLiteSpec {
+  const encoding = spec.encoding as
+    | Record<
+        string,
+        { field?: string; type?: string; legend?: unknown } | undefined
+      >
+    | undefined;
+  const color = encoding?.color;
+  if (!color?.field || color.legend === null || encoding?.opacity !== undefined)
+    return spec;
+  if (color.type !== "nominal" && color.type !== "ordinal") return spec;
+  const params = Array.isArray(spec.params)
+    ? (spec.params as { name?: string }[])
+    : [];
+  if (params.some((param) => param.name === SERIES_PARAM)) return spec;
+  return {
+    ...spec,
+    params: [
+      ...params,
+      {
+        name: SERIES_PARAM,
+        select: { type: "point", fields: [color.field] },
+        bind: "legend",
+      },
+    ],
+    encoding: {
+      ...encoding,
+      opacity: { condition: { param: SERIES_PARAM, value: 1 }, value: 0.18 },
+    },
+  };
 }
 
 function mergeZoomParams(
@@ -207,6 +311,8 @@ function continuousChannels(spec: VegaLiteSpec): ZoomChannel[] {
   return (["x", "y"] as const).filter((channel) => {
     const type = top?.[channel]?.type ?? layerEnc?.[channel]?.type;
     if (type === "quantitative" || type === "temporal") return true;
+    // A band axis (bar categories) cannot take a scale binding.
+    if (type === "nominal" || type === "ordinal") return false;
     const field = top?.[channel]?.field ?? layerEnc?.[channel]?.field;
     return Boolean(field && (top?.[channel]?.type || top?.[channel]));
   });

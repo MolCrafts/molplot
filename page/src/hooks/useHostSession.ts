@@ -1,107 +1,287 @@
-import type { Command } from "@molcrafts/molplot/semantic";
-import { useCallback, useEffect, useRef, useState } from "react";
 import {
-  fetchResult,
-  type HostResult,
-  postCommand,
-  postStyle,
-  type StyleCommand,
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from "react";
+import { type FigureOperation, FigureSession } from "@/lib/figure-session";
+import {
+  type ExportFormat,
+  type FigureCommandRequest,
+  type FigureItem,
+  fetchFigures,
+  hostedFigure,
+  openExample,
+  type FigureSession as Transport,
 } from "@/lib/host";
+import { scriptStem } from "@/lib/scene";
+import type { VegaFigureSession } from "../../../core/src/figure_session";
+import { fail } from "../../../core/src/semantic/engine";
 
-export type HostStatus = "loading" | "live" | "applying" | "error";
+const emptySnapshot = { result: null, status: "live" } as const;
+const readEmpty = () => emptySnapshot;
+const subscribeEmpty = () => () => {};
 
-export interface HostSession {
-  status: HostStatus;
-  error: string | null;
-  result: HostResult | null;
-  reload: () => Promise<void>;
-  apply: (command: Omit<Command, "baseRevision">) => Promise<boolean>;
-  applyStyle: (command: StyleCommand) => Promise<boolean>;
-}
+export function useHostSession(initialFigure?: VegaFigureSession) {
+  const localOnly =
+    !!initialFigure || new URLSearchParams(location.search).has("local");
+  const [hostReadonly, setHostReadonly] = useState(false);
+  const [files, setFiles] = useState<VegaFigureSession[]>(
+    initialFigure ? [initialFigure] : [],
+  );
+  const [fileError, setFileError] = useState<{
+    message: string;
+    detail: string;
+  } | null>(null);
 
-export function useHostSession(): HostSession {
-  const [status, setStatus] = useState<HostStatus>("loading");
-  const [error, setError] = useState<string | null>(null);
-  const [result, setResult] = useState<HostResult | null>(null);
-  const seq = useRef(0);
+  const sessions = useRef(new Map<string, FigureSession>());
+  const [figures, setFigures] = useState<FigureItem[]>([]);
+  const [figureId, selectFigure] = useState<string | null>(
+    initialFigure?.id ?? null,
+  );
+  const [catalogLoading, setCatalogLoading] = useState(!localOnly);
+  const [catalogError, setCatalogError] = useState<string | null>(null);
+  const [failures, setFailures] = useState<
+    { id: string; title: string; operation: FigureOperation; detail: string }[]
+  >([]);
 
-  const reload = useCallback(async () => {
-    setStatus("loading");
-    setError(null);
-    try {
-      const next = await fetchResult("result");
-      setResult(next);
-      setStatus("live");
-    } catch (err) {
-      setStatus("error");
-      setError(err instanceof Error ? err.message : String(err));
-    }
-  }, []);
+  const [exampleError, setExampleError] = useState<string | null>(null);
+  const [catalogRequest, requestCatalog] = useState<{ select?: string }>({});
+  const reconnect = () => requestCatalog({});
 
-  const apply = useCallback(
-    async (command: Omit<Command, "baseRevision">) => {
-      if (!result) return false;
-      seq.current += 1;
-      const requestId = `ui-${seq.current}`;
-      setStatus("applying");
+  const selected = useRef(figureId);
+  selected.current = figureId;
+  const register = useCallback(
+    (id: string, title: string, transport: Transport) => {
+      const existing = sessions.current.get(id);
+      if (existing) return existing;
+      const created = new FigureSession(transport, (operation, detail) =>
+        setFailures((previous) =>
+          previous.some(
+            (f) =>
+              f.id === id && f.operation === operation && f.detail === detail,
+          )
+            ? previous
+            : [...previous, { id, title, operation, detail }],
+        ),
+      );
+      sessions.current.set(id, created);
+      return created;
+    },
+    [],
+  );
+  const local = files.find((f) => f.id === figureId);
+  useEffect(() => {
+    if (!local) return;
+    const queue = register(local.id, local.name, local);
+    const unsubscribe = local.subscribe(() => void queue.reload());
+    return unsubscribe;
+  }, [local, register]);
+  useEffect(() => {
+    if (localOnly) return;
+    let requested = catalogRequest.select;
+    let disposed = false;
+    let timer: number;
+    async function refresh() {
       try {
-        const payload = await postCommand(
-          { ...command, baseRevision: result.revision },
-          requestId,
-        );
-        if (!payload.ok || !payload.result) {
-          setStatus("error");
-          setError(
-            payload.error?.message || payload.error?.code || "apply failed",
-          );
-          return false;
+        const catalog = await fetchFigures();
+        if (disposed) return;
+        setHostReadonly(catalog.readonly === true);
+        for (const { id, title, revision } of catalog.figures) {
+          const queue = register(id, title, hostedFigure(id));
+          const snapshot = queue.read();
+          if (
+            id === selected.current &&
+            snapshot.result &&
+            snapshot.status === "live" &&
+            revision > snapshot.result.revision
+          )
+            await queue.reload();
         }
-        setResult({
-          ...payload.result,
-          script: payload.result.script ?? payload.script ?? result.script,
-        });
-        setStatus("live");
-        setError(null);
-        return true;
-      } catch (err) {
-        setStatus("error");
-        setError(err instanceof Error ? err.message : String(err));
-        return false;
+        for (const id of sessions.current.keys()) {
+          if (
+            !files.some((f) => f.id === id) &&
+            !catalog.figures.some((figure) => figure.id === id)
+          )
+            sessions.current.delete(id);
+        }
+        setFigures((previous) =>
+          previous.length === catalog.figures.length &&
+          previous.every(
+            (item, index) =>
+              item.id === catalog.figures[index].id &&
+              item.revision === catalog.figures[index].revision &&
+              item.title === catalog.figures[index].title,
+          )
+            ? previous
+            : catalog.figures,
+        );
+        const next = requested;
+        requested = undefined;
+        selectFigure(
+          (current) =>
+            next ??
+            (files.some((f) => f.id === current) ||
+            catalog.figures.some((f) => f.id === current)
+              ? current
+              : (catalog.figures[0]?.id ?? null)),
+        );
+        setCatalogError(null);
+        timer = window.setTimeout(refresh, 1500);
+      } catch (error) {
+        if (!disposed)
+          setCatalogError(
+            error instanceof Error ? error.message : String(error),
+          );
+      } finally {
+        if (!disposed) {
+          setCatalogLoading(false);
+        }
+      }
+    }
+    void refresh();
+    return () => {
+      disposed = true;
+      window.clearTimeout(timer);
+    };
+  }, [catalogRequest, files, localOnly, register]);
+
+  const active = local
+    ? register(local.id, local.name, local)
+    : figureId && !catalogError
+      ? sessions.current.get(figureId)
+      : undefined;
+  const snapshot = useSyncExternalStore(
+    active?.subscribe ?? subscribeEmpty,
+    active?.read ?? readEmpty,
+  );
+  useEffect(() => {
+    if (active) void active.reload();
+  }, [active]);
+  const readonly =
+    hostReadonly ||
+    snapshot.result?.readonly === true ||
+    new URLSearchParams(location.search).get("mode") === "readonly";
+  const applyRequest = useCallback(
+    (request: FigureCommandRequest) => {
+      if (readonly)
+        return Promise.resolve(
+          fail(
+            request.requestId,
+            "not_editable",
+            "This workbench is read-only.",
+          ),
+        );
+      if (!active || request.figureId !== figureId)
+        return Promise.resolve(
+          fail(
+            request.requestId,
+            "stale_revision",
+            "The observed figure has changed.",
+          ),
+        );
+      return active.submit(
+        request.command,
+        request.requestId,
+        request.command.baseRevision,
+      );
+    },
+    [active, figureId, readonly],
+  );
+  const fileOperation = async (
+    message: string,
+    op: () => void | Promise<void>,
+  ): Promise<void> => {
+    try {
+      await op();
+      setFileError(null);
+    } catch (e) {
+      setFileError({
+        message,
+        detail: e instanceof Error ? e.message : String(e),
+      });
+    }
+  };
+  const result = snapshot.result;
+  const title =
+    local?.name ??
+    figures.find((item) => item.id === figureId)?.title ??
+    "the figure";
+  const recover = async (id: string) => {
+    if (await sessions.current.get(id)?.reload())
+      setFailures((previous) =>
+        previous.filter((failure) => failure.id !== id),
+      );
+  };
+  return {
+    ...snapshot,
+    readonly,
+    applyRequest,
+    localOnly,
+    fileError,
+
+    openFile: (file: File) =>
+      fileOperation(`Could not open ${file.name}.`, async () => {
+        const { VegaFigure } = await import("../../../core/src/figure_session");
+        const next = await VegaFigure.open(
+          file,
+          readonly ? "readonly" : "edit",
+        );
+        setFiles((previous) => [...previous, next]);
+        selectFigure(next.id);
+      }),
+    download: (format: ExportFormat) =>
+      active &&
+      result &&
+      fileOperation(
+        `Could not export ${title} as ${format.toUpperCase()}.`,
+        () =>
+          active.transport.download(
+            format,
+            active.read().result?.revision ?? result.revision,
+            scriptStem(result.script),
+          ),
+      ),
+    save:
+      !readonly && result?.canSave && active
+        ? () =>
+            fileOperation(`Could not save ${title}.`, () =>
+              active.transport.save(
+                active.read().result?.revision ?? result.revision,
+                scriptStem(result.script),
+              ),
+            )
+        : undefined,
+    status: catalogLoading ? ("loading" as const) : snapshot.status,
+    figures: [...figures, ...files.map((f) => f.item())],
+    figureId,
+    selectFigure: (id: string) => {
+      if (
+        id === figureId &&
+        (snapshot.status === "error" ||
+          failures.some((failure) => failure.id === id))
+      )
+        void recover(id);
+      else selectFigure(id);
+    },
+    active,
+    failures,
+    catalogError: local ? null : catalogError,
+    reconnect,
+    exampleError,
+    showExample: async () => {
+      try {
+        const example = await openExample();
+        setExampleError(null);
+        requestCatalog({ select: example.id });
+      } catch (error) {
+        setExampleError(error instanceof Error ? error.message : String(error));
       }
     },
-    [result],
-  );
-
-  const applyStyle = useCallback(async (command: StyleCommand) => {
-    seq.current += 1;
-    const requestId = `ui-${seq.current}`;
-    setStatus("applying");
-    try {
-      const payload = await postStyle(command, requestId);
-      if (!payload.ok || !payload.result) {
-        setStatus("live");
-        setError(
-          payload.error?.message || payload.error?.code || "style failed",
-        );
-        return false;
-      }
-      setResult({
-        ...payload.result,
-        script: payload.result.script ?? payload.script,
-      });
-      setStatus("live");
-      setError(null);
-      return true;
-    } catch (err) {
-      setStatus("live");
-      setError(err instanceof Error ? err.message : String(err));
-      return false;
-    }
-  }, []);
-
-  useEffect(() => {
-    void reload();
-  }, [reload]);
-
-  return { status, error, result, reload, apply, applyStyle };
+    dismissFailure: (failure: (typeof failures)[number]) =>
+      setFailures((previous) => previous.filter((item) => item !== failure)),
+    dismissFileError: () => setFileError(null),
+    dismissExampleError: () => setExampleError(null),
+  };
 }

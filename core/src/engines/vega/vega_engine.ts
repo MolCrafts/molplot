@@ -1,10 +1,10 @@
 import * as vega from "vega";
-import { compile } from "vega-lite";
+import { compile, type TopLevelSpec } from "vega-lite";
+import { vegaDefaultLine } from "../../figure_paint";
 import {
   checkSetCommand,
   type Engine,
   fail,
-  findNode,
   notImplemented,
   ok,
   renderResult,
@@ -12,16 +12,18 @@ import {
 import type {
   ApplyResult,
   Command,
-  ComponentName,
   Diagnostics,
   EditState,
   EngineId,
+  HistoryCommand,
   Node,
   Scene,
   TraversalEntry,
   View,
 } from "../../semantic/generated";
 import { normalizeHex } from "../../semantic/hex";
+
+import { materializeData } from "../../vega_data";
 
 type Spec = Record<string, unknown>;
 
@@ -66,12 +68,90 @@ function layersOf(spec: Spec): Spec[] {
   const layers = spec.layer;
   if (Array.isArray(layers) && layers.length > 0) {
     return layers.map((layer) => {
-      const unit = { ...spec, ...(layer as Spec) };
+      const unit: Spec = {
+        ...spec,
+        ...(layer as Spec),
+        encoding: { ...encoding(spec), ...encoding(layer as Spec) },
+      };
       delete unit.layer;
       return unit;
     });
   }
   return [spec];
+}
+
+function patchMark(target: Spec, patch: Record<string, unknown>) {
+  const mark = target.mark;
+  if (typeof mark === "string") target.mark = { type: mark, ...patch };
+  else if (mark && typeof mark === "object") {
+    target.mark = { ...(mark as object), ...patch };
+  } else target.mark = { ...patch };
+}
+
+function seriesSpec(spec: Spec, index: number): Spec {
+  const layers = spec.layer;
+  if (Array.isArray(layers) && layers.length > 0) {
+    const layer = layers[index];
+    if (!layer || typeof layer !== "object") {
+      throw new Error(`no series ${index}`);
+    }
+    const copy = { ...layer };
+    const updated = layers.slice();
+    updated[index] = copy;
+    spec.layer = updated;
+    return copy;
+  }
+  if (index !== 0) throw new Error(`no series ${index}`);
+  return spec;
+}
+
+function editedSpec(
+  base: Spec,
+  { nodeId, component, property, value }: Command,
+): Spec {
+  const spec = { ...base };
+  if (
+    nodeId.endsWith("/title") &&
+    component === "text" &&
+    property === "content"
+  ) {
+    if (typeof spec.title === "object" && spec.title) {
+      spec.title = { ...(spec.title as object), text: value };
+    } else {
+      spec.title = value;
+    }
+    return spec;
+  }
+  const match = nodeId.match(/series\/(\d+)$/);
+  if (!match || component !== "stroke") {
+    throw new Error(`no setter for ${nodeId} ${component}.${property}`);
+  }
+  const target = seriesSpec(spec, Number(match[1]));
+  if (property === "color") {
+    const hex = normalizeHex(value);
+    if (!hex) throw new Error("color");
+    patchMark(target, { color: hex });
+    const enc = encoding(target);
+    if (enc.color && enc.color.value !== undefined)
+      target.encoding = { ...enc, color: { ...enc.color, value: hex } };
+    else if (target !== spec && encoding(spec).color?.value !== undefined) {
+      target.encoding = { ...enc, color: { value: hex } };
+    }
+    return spec;
+  }
+  if (property === "width") {
+    patchMark(target, { strokeWidth: value as number });
+    return spec;
+  }
+  throw new Error(`no setter for stroke.${property}`);
+}
+
+export interface MountedVegaView {
+  source(): Spec;
+  snapshot(): Spec;
+  marks(): { type: string; name?: string }[];
+  capture(): Promise<string>;
+  draw(project: (source: Spec) => Spec): Promise<void>;
 }
 
 /**
@@ -82,11 +162,26 @@ export class VegaEngine implements Engine {
   readonly engineId: EngineId = "vega";
   private spec: Spec;
   private rev = 1;
+  private edits: Command[] = [];
+  private applying = false;
+  private baseline: Spec;
+  private cursor = 0;
   private view: vega.View | null = null;
+  /** Compiled SVG mark names for units with an unambiguous one-to-one mapping. */
+  seriesMarks: Record<string, string> = {};
   private diag: { traversal: TraversalEntry[] } = { traversal: [] };
 
-  constructor(spec: Spec) {
+  constructor(
+    spec: Spec,
+    private readonly mounted?: MountedVegaView,
+  ) {
     this.spec = clone(spec);
+    this.baseline = this.spec;
+  }
+
+  /** Freeze external datasets at open time. Further edits and saved files use those rows. */
+  static async open(spec: Spec): Promise<VegaEngine> {
+    return new VegaEngine(await materializeData(spec));
   }
 
   revision(): number {
@@ -95,7 +190,7 @@ export class VegaEngine implements Engine {
 
   reflect(): Scene {
     this.diag = { traversal: [] };
-    const root = this.buildFigure(this.spec);
+    const root = this.buildFigure(this.mounted?.source() ?? this.spec);
     return { engineId: "vega", root };
   }
 
@@ -104,29 +199,104 @@ export class VegaEngine implements Engine {
   }
 
   async render(): Promise<View> {
+    if (this.mounted) {
+      this.mapMarks(this.mounted.source(), this.mounted.marks());
+      return { kind: "svg", svg: await this.mounted.capture() };
+    }
     const view = await this.ensureView();
     const svg = await view.toSVG();
     return { kind: "svg", svg };
   }
 
-  async apply(command: Command, requestId: string): Promise<ApplyResult> {
-    if (command.type !== "set") return notImplemented(requestId, command.type);
-    const err = checkSetCommand(this.reflect(), command, this.rev);
-    if (err) return fail(requestId, err.code, err.message);
-    const node = findNode(this.reflect().root, command.nodeId);
-    if (!node) return fail(requestId, "unknown_node", command.nodeId);
+  get historyState() {
+    return {
+      canUndo: this.cursor > 0,
+      canRedo: this.cursor < this.edits.length,
+    };
+  }
+
+  source(revision: number): string {
+    if (revision !== this.rev) throw new Error("Figure has changed.");
+    return JSON.stringify(this.mounted?.snapshot() ?? this.spec, null, 2);
+  }
+
+  async apply(
+    command: Command | HistoryCommand,
+    requestId: string,
+  ): Promise<ApplyResult> {
+    if (this.applying || command.baseRevision !== this.rev)
+      return fail(requestId, "stale_revision", "Figure has changed.");
+    let steps = this.edits;
+    let cursor = this.cursor;
+    if (command.type === "set") {
+      const err = checkSetCommand(this.reflect(), command, this.rev);
+      if (err) return fail(requestId, err.code, err.message);
+      steps = [...steps.slice(0, cursor), command];
+      cursor++;
+    } else {
+      if (command.type !== "undo" && command.type !== "redo")
+        return notImplemented(requestId, "history");
+      cursor += command.type === "undo" ? -1 : 1;
+      if (cursor < 0 || cursor > steps.length)
+        return fail(requestId, "invalid_value", `Nothing to ${command.type}.`);
+    }
+    const changes = steps.slice(0, cursor);
+    const project = (source: Spec) => changes.reduce(editedSpec, source);
+    const candidate = new VegaEngine({});
+    this.applying = true;
     try {
-      this.mutate(node.id, command.component, command.property, command.value);
+      candidate.rev = this.rev + 1;
+      if (this.mounted) {
+        await this.mounted.draw(project);
+        if (command.baseRevision !== this.rev)
+          throw new Error("Data changed during edit.");
+        candidate.spec = this.mounted.source();
+      } else {
+        candidate.spec =
+          command.type === "set"
+            ? editedSpec(this.spec, command)
+            : project(this.baseline);
+      }
+      const result = this.mounted
+        ? {
+            requestId,
+            revision: candidate.rev,
+            scene: candidate.reflect(),
+            view: await this.render(),
+            diagnostics: candidate.diagnostics(),
+          }
+        : await renderResult(candidate, requestId);
+      if (command.baseRevision !== this.rev)
+        throw new Error("Data changed during edit.");
+      this.view?.finalize();
+      this.edits = steps;
+      this.cursor = cursor;
+      this.spec = candidate.spec;
+      this.rev = candidate.rev;
+      this.view = candidate.view;
+      if (!this.mounted) this.seriesMarks = candidate.seriesMarks;
+      this.diag = candidate.diag;
+      return ok(requestId, result);
     } catch (e) {
+      candidate.view?.finalize();
+      if (this.mounted) {
+        const committed = this.edits.slice(0, this.cursor);
+        await this.mounted.draw((source) =>
+          committed.reduce(editedSpec, source),
+        );
+      }
       return fail(
         requestId,
-        "apply_failed",
+        command.baseRevision === this.rev ? "apply_failed" : "stale_revision",
         e instanceof Error ? e.message : String(e),
       );
+    } finally {
+      this.applying = false;
     }
-    this.view = null;
-    this.rev += 1;
-    return ok(requestId, await renderResult(this, requestId));
+  }
+
+  dataChanged(): void {
+    this.rev++;
   }
 
   private note(
@@ -160,7 +330,7 @@ export class VegaEngine implements Engine {
       role: "figure",
       label: "Figure",
       children,
-      components: { geometry: { bbox: { x: 0, y: 0, w: 1, h: 1 } } },
+      components: {},
       editability: {},
     };
   }
@@ -198,7 +368,7 @@ export class VegaEngine implements Engine {
       role: "panel",
       label: "Panel",
       children,
-      components: { geometry: { bbox: { x: 0.1, y: 0.1, w: 0.8, h: 0.8 } } },
+      components: {},
       editability: {},
     };
   }
@@ -236,16 +406,17 @@ export class VegaEngine implements Engine {
         ? normalizeHex(mark.color)
         : typeof enc.color?.value === "string"
           ? normalizeHex(enc.color.value)
-          : "#4c78a8";
+          : vegaDefaultLine;
     const width =
       typeof mark.strokeWidth === "number" ? mark.strokeWidth : undefined;
     const colorState: EditState = colorField ? "readonly" : "editable";
+    // The single-series chart builder fixes a one-entry colour domain.
+    // Its constant width controls exactly that line.
+    const domain = (enc.color?.scale as { domain?: unknown } | undefined)
+      ?.domain;
+    const oneSeries = Array.isArray(domain) && domain.length === 1;
     const widthState: EditState =
-      typeof mark.strokeWidth === "number" || !isFieldChannel(enc.strokeWidth)
-        ? colorField
-          ? "readonly"
-          : "editable"
-        : "readonly";
+      !enc.strokeWidth && (!colorField || oneSeries) ? "editable" : "readonly";
     const editability: Node["editability"] = {
       stroke: {
         color: colorState,
@@ -257,7 +428,7 @@ export class VegaEngine implements Engine {
     return {
       id,
       role: "series",
-      label: `Series ${index}`,
+      label: typeof unit.name === "string" ? unit.name : `Series ${index}`,
       children: [],
       components: {
         stroke: { color: colorValue ?? undefined, width },
@@ -266,74 +437,34 @@ export class VegaEngine implements Engine {
     };
   }
 
-  private mutate(
-    nodeId: string,
-    component: ComponentName,
-    property: string,
-    value: unknown,
-  ) {
+  private mapMarks(
+    source: Spec,
+    marks: { type: string; name?: string }[],
+  ): void {
+    const units = layersOf(source);
+    this.seriesMarks = {};
     if (
-      nodeId.endsWith("/title") &&
-      component === "text" &&
-      property === "content"
+      units.length === marks.length &&
+      marks.every(
+        (mark, i) =>
+          mark.type === "line" &&
+          markDict(units[i]).type === "line" &&
+          mark.name,
+      )
     ) {
-      if (typeof this.spec.title === "object" && this.spec.title) {
-        this.spec.title = { ...(this.spec.title as object), text: value };
-      } else {
-        this.spec.title = value;
-      }
-      return;
+      this.seriesMarks = Object.fromEntries(
+        marks.map((mark, i) => [
+          `figure/0/panel/0/series/${i}`,
+          mark.name as string,
+        ]),
+      );
     }
-    const match = nodeId.match(/series\/(\d+)$/);
-    if (!match || component !== "stroke") {
-      throw new Error(`no setter for ${nodeId} ${component}.${property}`);
-    }
-    const index = Number(match[1]);
-    const units = layersOf(this.spec);
-    const target = units[index] ?? this.spec;
-    if (property === "color") {
-      const hex = normalizeHex(value);
-      if (!hex) throw new Error("color");
-      const mark = target.mark;
-      if (typeof mark === "string") target.mark = { type: mark, color: hex };
-      else if (mark && typeof mark === "object") {
-        target.mark = { ...(mark as object), color: hex };
-      } else {
-        target.mark = { color: hex };
-      }
-      const enc = encoding(target);
-      if (enc.color && enc.color.value !== undefined) enc.color.value = hex;
-      if (units.length > 1 && Array.isArray(this.spec.layer)) {
-        this.spec.layer = units.map((unit, i) => (i === index ? target : unit));
-      } else {
-        Object.assign(this.spec, target);
-      }
-      return;
-    }
-    if (property === "width") {
-      const width = value as number;
-      const mark = target.mark;
-      if (typeof mark === "string")
-        target.mark = { type: mark, strokeWidth: width };
-      else if (mark && typeof mark === "object") {
-        target.mark = { ...(mark as object), strokeWidth: width };
-      } else {
-        target.mark = { strokeWidth: width };
-      }
-      if (units.length > 1 && Array.isArray(this.spec.layer)) {
-        this.spec.layer = units.map((unit, i) => (i === index ? target : unit));
-      } else {
-        Object.assign(this.spec, target);
-      }
-      return;
-    }
-    throw new Error(`no setter for stroke.${property}`);
   }
 
   private async ensureView(): Promise<vega.View> {
     if (this.view) return this.view;
-    // biome-ignore lint/suspicious/noExplicitAny: vega-lite compile accepts a TopLevelSpec
-    const vg = compile(this.spec as any).spec;
+    const vg = compile(this.spec as unknown as TopLevelSpec).spec;
+    this.mapMarks(this.spec, vg.marks ?? []);
     const runtime = vega.parse(vg);
     const view = new vega.View(runtime, { renderer: "none" });
     await view.runAsync();

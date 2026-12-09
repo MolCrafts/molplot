@@ -163,6 +163,12 @@ export interface SetCommand {
 
 export type Command = SetCommand;
 
+export type HistoryAction = "undo" | "redo";
+export interface HistoryCommand {
+  readonly type: HistoryAction;
+  readonly baseRevision: number;
+}
+
 export interface ApplyError {
   readonly code: ApplyErrorCode;
   readonly message: string;

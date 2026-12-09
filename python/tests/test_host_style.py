@@ -155,12 +155,21 @@ def test_style_command_applies_molplot_and_reloads(tmp_path):
     assert applied["ok"], applied
     style = applied["result"]["style"]
     assert style["current"] == {"source": "molplot", "name": "molplot"}
-    assert plt.rcParams["axes.prop_cycle"].by_key()["color"][0].lower() in {
+    assert _session.rc["axes.prop_cycle"].by_key()["color"][0].lower() in {
         "#0c5da5",
         "0c5da5",
     }
     root = applied["result"]["scene"]["root"]
     assert root["role"] in {"figure", "session"}
+    retried = client.post(
+        "/api/commands",
+        json={
+            "requestId": "style-molplot",
+            "command": {"type": "style", "source": "molplot", "name": "molplot"},
+        },
+    ).json()
+    assert retried["error"]["code"] == "stale_revision"
+    assert client.get("/api/result").json()["revision"] == applied["result"]["revision"]
 
 
 def test_style_command_custom_rc_changes_figure_size(tmp_path):

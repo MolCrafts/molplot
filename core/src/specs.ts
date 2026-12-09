@@ -1,4 +1,5 @@
 import type { BarChartConfig, BarSeriesConfig } from "./bar_chart";
+import { unknownStatusMark } from "./figure_paint";
 import type { GanttChartConfig } from "./gantt_chart";
 import { type ChartTheme, fontScaleForHost, vegaConfig } from "./theme";
 import type { AxisConfig, LineChartConfig, ScatterChartConfig } from "./types";
@@ -18,8 +19,6 @@ export interface SpecSize {
   width?: number | "container";
   height?: number | "container";
 }
-
-const FALLBACK_STATUS_COLOR = "#a3a3a3";
 
 /** Continuous channels that can carry a scale binding. */
 export type ZoomChannel = "x" | "y";
@@ -55,8 +54,19 @@ export interface ZoomParam {
  * never went through a builder (`RawChart`).
  */
 export function zoomParamsOf(spec: VegaLiteSpec): ZoomParam[] {
-  const layers = spec.layer as { params?: ZoomParam[] }[] | undefined;
-  return (spec.params as ZoomParam[]) ?? layers?.[0]?.params ?? [];
+  const layers = spec.layer as { params?: unknown[] }[] | undefined;
+  const params =
+    (spec.params as unknown[] | undefined) ?? layers?.[0]?.params ?? [];
+  // Other params (a legend selection) share the list; only scale bindings zoom.
+  return params.filter(
+    (param): param is ZoomParam =>
+      typeof param === "object" &&
+      param !== null &&
+      (param as { bind?: unknown }).bind === "scales" &&
+      Array.isArray(
+        (param as { select?: { encodings?: unknown } }).select?.encodings,
+      ),
+  );
 }
 
 /**
@@ -207,7 +217,9 @@ export function lineSpec(
   if (!uniformWidth) {
     lineEncoding.strokeWidth = {
       field: "key",
-      type: "nominal",
+      // Ordinal: the domain fixes the order. A nominal size channel makes
+      // Vega-Lite warn "should not be used with an unsorted discrete field".
+      type: "ordinal",
       scale: { domain: keys, range: widths },
       legend: null,
     };
@@ -215,7 +227,7 @@ export function lineSpec(
   if (!uniformOpacity) {
     lineEncoding.opacity = {
       field: "key",
-      type: "nominal",
+      type: "ordinal",
       scale: { domain: keys, range: opacities },
       legend: null,
     };
@@ -382,6 +394,8 @@ export function barSpec(
   const catEnc = {
     field: "cat",
     type: "nominal",
+    // null: categories stay in data order, not alphabetical.
+    sort: null,
     axis: axisDef(catAxis),
     scale: { paddingInner: config.bargap ?? theme.geometry.barGap },
   };
@@ -454,9 +468,7 @@ export function ganttSpec(
     ...present.filter((g) => !order.includes(g)),
   ];
   const groupLabels = groups.map((g) => config.statusLabels?.[g] ?? g);
-  const colors = groups.map(
-    (g) => config.statusColors[g] ?? FALLBACK_STATUS_COLOR,
-  );
+  const colors = groups.map((g) => config.statusColors[g] ?? unknownStatusMark);
   const opacities = groups.map((g) => config.statusOpacity?.[g] ?? 1);
   const labelOrder = [...new Set(config.tasks.map((t) => t.label))];
 

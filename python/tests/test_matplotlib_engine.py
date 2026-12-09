@@ -452,6 +452,67 @@ def test_title_typography_and_axis_label_content():
     assert ax.get_xlabel() == "Reaction time (min)"
 
 
+def test_clearing_text_drops_the_node_and_publishes_the_scene():
+    fig, ax = plt.subplots()
+    ax.plot([0, 1], [0, 1])
+    ax.set_title("Energy")
+    ax.text(0.2, 0.8, "peak")
+    engine = MatplotlibEngine(fig)
+    title = find_by_role(engine.reflect().root, "title")[0]
+    note = find_by_role(engine.reflect().root, "annotation")[0]
+    cleared = _apply(engine, note, "text", "content", "  ")
+    assert cleared.ok, cleared.error
+    assert cleared.result.revision == 2
+    assert find_node(cleared.result.scene.root, note.id) is None
+    assert ax.texts[0].get_text() == "  "
+    title_gone = _apply(
+        engine,
+        find_node(engine.reflect().root, title.id),
+        "text",
+        "content",
+        "",
+    )
+    assert title_gone.ok, title_gone.error
+    assert title_gone.result.revision == 3
+    assert find_by_role(title_gone.result.scene.root, "title") == []
+    assert ax.title.get_text() == ""
+
+
+def test_line_alpha_has_one_writer():
+    fig, ax = plt.subplots()
+    ax.plot([0, 1], [0, 1])
+    engine = MatplotlibEngine(fig)
+    series = find_by_role(engine.reflect().root, "series")[0]
+    assert series.editability["stroke"]["opacity"] == "editable"
+    assert series.editability["appearance"]["opacity"] == "readonly"
+    rejected = _apply(engine, series, "appearance", "opacity", 0.2)
+    assert not rejected.ok
+    assert rejected.error.code == "not_editable"
+    assert line_alpha(ax.lines[0]) == 1
+
+
+def line_alpha(line):
+    alpha = line.get_alpha()
+    return 1 if alpha is None else alpha
+
+
+def test_unknown_axis_format_does_not_mutate():
+    fig, ax = plt.subplots()
+    ax.plot([0, 1], [0, 1])
+    engine = MatplotlibEngine(fig)
+    xaxis = next(
+        node
+        for node in find_by_role(engine.reflect().root, "axis")
+        if node.id.endswith("/axis/x")
+    )
+    before = type(ax.xaxis.get_major_formatter()).__name__
+    result = _apply(engine, xaxis, "axis", "format", "banana")
+    assert not result.ok
+    assert result.error.code == "invalid_value"
+    assert engine.revision() == 1
+    assert type(ax.xaxis.get_major_formatter()).__name__ == before
+
+
 def test_annotation_text_is_editable():
     fig, ax = plt.subplots()
     ax.plot([0, 1], [0, 1])
@@ -551,6 +612,28 @@ def test_axis_ticks_labels_format_and_scale():
     result = _apply(engine, xaxis, "axis", "scale", "log")
     assert result.ok, result.error
     assert ax.get_xscale() == "log"
+
+
+def test_edit_visible_tick_labels_preserves_offscreen_ticks_and_inverted_limits():
+    fig, ax = plt.subplots()
+    ax.set_xticks([-1, 0, 1, 2], labels=["before", "zero", "one", "after"])
+    ax.set_xlim(1.1, -0.1)
+    ax.tick_params(axis="x", labeltop=True, labelbottom=False)
+    engine = MatplotlibEngine(fig)
+    axis = next(
+        n for n in find_by_role(engine.reflect().root, "axis") if n.id.endswith("/x")
+    )
+    assert axis.components.axis.ticks == [0, 1]
+    assert axis.components.axis.tickLabels == ["zero", "one"]
+    result = _apply(engine, axis, "axis", "tickLabels", ["low", "high"])
+    assert result.ok, result.error
+    assert list(ax.get_xlim()) == pytest.approx([1.1, -0.1])
+    assert [label.get_text() for label in ax.get_xticklabels()] == [
+        "before",
+        "low",
+        "high",
+        "after",
+    ]
 
 
 def test_figure_size_and_panel_limits_round_trip():
@@ -662,3 +745,28 @@ def test_legend_bbox_still_present_when_moved_off_figure():
     moved = find_node(result.result.scene.root, legend.id).components.geometry.bbox
     assert moved is not None
     assert moved.x < 0.05 or moved.y < 0.05
+
+
+def test_failed_render_restores_curve_and_revision(monkeypatch):
+    fig, ax = plt.subplots()
+    (line,) = ax.plot([0, 1], [1, 2], color="#112233", label="sample")
+    legend = ax.legend()
+    engine = MatplotlibEngine(fig)
+    (series,) = find_by_role(engine.reflect().root, "series")
+    revision = engine.revision()
+
+    def fail_render():
+        raise RuntimeError("render failed")
+
+    with monkeypatch.context() as patch:
+        patch.setattr(engine, "render", fail_render)
+        applied = engine.apply(
+            SetCommand(series.id, "stroke", "color", "#cc3344", revision), "change"
+        )
+
+    assert not applied.ok
+    assert applied.error.code == "apply_failed"
+    assert engine.revision() == revision
+    assert to_hex(line.get_color()) == "#112233"
+    assert to_hex(legend.get_lines()[0].get_color()) == "#112233"
+    assert b"#112233" in engine.export("svg")

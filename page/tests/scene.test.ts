@@ -40,11 +40,7 @@ describe("scene helpers", () => {
   });
 
   it("walks depth-first", () => {
-    expect(walk(root).map((item) => item.node.id)).toEqual([
-      "fig",
-      "s1",
-      "leg",
-    ]);
+    expect(walk(root).map((node) => node.id)).toEqual(["fig", "s1", "leg"]);
   });
 
   it("finds a nested node and its path", () => {
@@ -64,13 +60,23 @@ describe("scene helpers", () => {
     expect(canMove(legend)).toBe(true);
   });
 
-  it("titles from label then id", () => {
+  it("titles from text, label, then id", () => {
     expect(nodeTitle(series)).toBe("Catalyst A");
+    expect(
+      nodeTitle(
+        node({
+          id: "title",
+          role: "title",
+          label: "Title",
+          components: { text: { content: "Reaction kinetics" } },
+        }),
+      ),
+    ).toBe("Reaction kinetics");
     expect(nodeTitle(node({ id: "x", role: "panel" }))).toBe("x");
   });
 
   it("stems a python script path", () => {
     expect(scriptStem("/tmp/kinetics.py")).toBe("kinetics");
-    expect(scriptStem(undefined)).toBe("figure");
+    expect(scriptStem(null)).toBe("figure");
   });
 });

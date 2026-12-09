@@ -1,3 +1,8 @@
+import type {
+  FigureMode,
+  VegaFigure,
+  VegaFigureSession,
+} from "./figure_session";
 import { trackRender } from "./report";
 import {
   type VegaLiteSpec,
@@ -25,6 +30,7 @@ interface SceneItem {
 
 /** Minimal shape of the vega-embed result we depend on. */
 export interface EmbedResult {
+  vgSpec?: { marks?: { type: string; name?: string }[] };
   view: {
     data(name: string, values?: unknown[]): unknown;
     /** Incremental insert; does not rebuild the dataset. */
@@ -33,7 +39,10 @@ export interface EmbedResult {
     run(): unknown;
     /** Top-left of the plot rectangle within the rendered element. */
     origin(): number[];
-    signal(name: string): unknown;
+    signal(name: string, value?: unknown): unknown;
+    runAsync?(): Promise<unknown>;
+    toImageURL?(type: string, scaleFactor?: number): Promise<string>;
+    toSVG?(scaleFactor?: number): Promise<string>;
     /** Named scale: data value → plot-local pixel (undefined if missing). */
     scale(name: string): ((value: number) => number) | undefined;
     scenegraph(): { root: SceneItem };
@@ -105,6 +114,8 @@ export abstract class VegaChart {
   protected disposed = false;
   protected embed: VegaEmbed | null = null;
   protected result: EmbedResult | null = null;
+  /** The Vega-Lite spec of the last embed (what is on screen). */
+  protected lastSpec: VegaLiteSpec | null = null;
   protected readonly mountPromise: Promise<void>;
   private resizeObserver: ResizeObserver | null = null;
   private themeObserver: MutationObserver | null = null;
@@ -115,6 +126,10 @@ export abstract class VegaChart {
   private resizeRaf: number | null = null;
   private lastW = 0;
   private lastH = 0;
+  private figure?: VegaFigure;
+  private openingFigure?: Promise<VegaFigure>;
+  private currentSource: VegaLiteSpec = {};
+  private project?: (source: VegaLiteSpec) => VegaLiteSpec;
   private renderInFlight: Promise<void> | null = null;
 
   constructor(
@@ -152,9 +167,95 @@ export abstract class VegaChart {
     if (!style.minHeight) style.minHeight = "0";
   }
 
+  /** The spec on screen, after presets and interaction were applied. */
+  get renderedSpec(): VegaLiteSpec | null {
+    return this.lastSpec;
+  }
+
+  /**
+   * Zoom every bound continuous axis about its centre. `factor` < 1 zooms
+   * in, > 1 zooms out. View state only; {@link resize} restores the spec.
+   */
+  async zoomBy(factor: number): Promise<void> {
+    await this.mountPromise;
+    const view = this.result?.view;
+    if (!view || !this.lastSpec || !(factor > 0)) return;
+    for (const param of zoomParamsOf(this.lastSpec)) {
+      for (const channel of param.select.encodings) {
+        const scale = view.scale(channel) as unknown as
+          | { domain?: () => unknown[] }
+          | undefined;
+        const domain = scale?.domain?.().map(Number);
+        if (!domain || domain.length < 2) continue;
+        const [lo, hi] = domain as [number, number];
+        if (!Number.isFinite(lo) || !Number.isFinite(hi)) continue;
+        const centre = (lo + hi) / 2;
+        const half = ((hi - lo) / 2) * factor;
+        view.signal(`${param.name}_${channel}`, [centre - half, centre + half]);
+      }
+    }
+    await (view.runAsync?.() ?? view.run());
+  }
+
+  /** The chart as a PNG data URL (at `scale` × CSS pixels) or SVG markup. */
+  async exportImage(format: "png" | "svg", scale = 2): Promise<string> {
+    await this.mountPromise;
+    const view = this.result?.view;
+    if (!view) throw new Error("the chart has not rendered");
+    if (format === "svg") {
+      if (!view.toSVG) throw new Error("this Vega view cannot export SVG");
+      return view.toSVG();
+    }
+    if (!view.toImageURL) throw new Error("this Vega view cannot export PNG");
+    return view.toImageURL("png", scale);
+  }
+
   /** Resolves once the initial render completes. */
   ready(): Promise<void> {
     return this.mountPromise;
+  }
+
+  /** Observe or edit the chart through the same mounted Vega View and data buffers. */
+  async figureSession(
+    mode: FigureMode = "readonly",
+    name = "figure",
+    signal?: AbortSignal,
+  ): Promise<VegaFigureSession> {
+    await this.ready();
+    if (this.disposed) throw new Error("Figure has closed.");
+    this.openingFigure ??= Promise.all([
+      import("./figure_session"),
+      import("./engines/vega/vega_engine"),
+    ]).then(([{ VegaFigure }, { VegaEngine }]) => {
+      if (this.disposed) throw new Error("Figure has closed.");
+      const engine = new VegaEngine(
+        {},
+        {
+          source: () => this.currentSource,
+          snapshot: () => {
+            const datasets = this.datasets();
+            if (!Object.keys(datasets).length) return this.currentSource;
+            return {
+              ...this.currentSource,
+              datasets: {
+                ...(this.currentSource.datasets as object),
+                ...datasets,
+              },
+            };
+          },
+          marks: () => this.result?.vgSpec?.marks ?? [],
+          capture: () => this.exportImage("svg"),
+          draw: async (project) => {
+            if (this.disposed) throw new Error("Figure has closed.");
+            this.project = project;
+            await this.render();
+          },
+        },
+      );
+      this.figure = new VegaFigure(name, engine);
+      return this.figure;
+    });
+    return (await this.openingFigure).observe(mode, signal);
   }
 
   async resize(): Promise<void> {
@@ -166,6 +267,7 @@ export abstract class VegaChart {
   dispose(): void {
     if (this.disposed) return;
     this.disposed = true;
+    this.figure?.close();
     if (
       this.resizeRaf !== null &&
       typeof cancelAnimationFrame !== "undefined"
@@ -187,7 +289,16 @@ export abstract class VegaChart {
   protected abstract buildSpec(
     theme: ChartTheme,
     size: { width: number; height: number },
-  ): VegaLiteSpec;
+  ): VegaLiteSpec | Promise<VegaLiteSpec>;
+
+  /** Raw specs receive the host theme and interactions after author edits are applied. */
+  protected prepareSpec(
+    source: VegaLiteSpec,
+    _theme: ChartTheme,
+    _size: { width: number; height: number },
+  ): VegaLiteSpec {
+    return source;
+  }
 
   /** Current rows per named dataset referenced by the spec. */
   protected abstract datasets(): Record<string, unknown[]>;
@@ -203,7 +314,7 @@ export abstract class VegaChart {
 
   /** Full re-embed. Serialised so a theme/resize fire can't interleave. */
   protected async render(): Promise<void> {
-    if (this.renderInFlight) await this.renderInFlight;
+    while (this.renderInFlight) await this.renderInFlight;
     const run = this.renderImpl();
     // Await the bookkeeping promise, not `run` alone — otherwise
     // `run.finally(...)` is an unhandled rejection when embed throws
@@ -225,16 +336,23 @@ export abstract class VegaChart {
     const { width, height } = this.dims();
     this.lastW = width;
     this.lastH = height;
-    const spec = this.buildSpec(theme, { width, height });
+    const base = await this.buildSpec(theme, { width, height });
+    const source = this.project ? this.project(base) : base;
+    const spec = this.prepareSpec(source, theme, { width, height });
+    this.lastSpec = spec;
     this.result?.view.finalize();
     this.result = null;
     this.rendered = null;
-    const result = (await this.embed(this.container, spec as never, {
-      actions: false,
-      // Canvas only — SVG is never used (perf + consistent hit-testing).
-      renderer: "canvas",
-      tooltip: true,
-    })) as unknown as EmbedResult;
+    const result = (await this.embed(
+      this.container,
+      withRows(spec, this.datasets()) as never,
+      {
+        actions: false,
+        // Canvas only — SVG is never used (perf + consistent hit-testing).
+        renderer: "canvas",
+        tooltip: true,
+      },
+    )) as unknown as EmbedResult;
     this.pinHostLayout();
     if (this.disposed) {
       result.view.finalize();
@@ -254,6 +372,8 @@ export abstract class VegaChart {
     // it, and `view.origin()` is relative to this element.
     this.rendered = this.container;
     this.result = result;
+    this.currentSource = source;
+    this.figure?.invalidate(false);
     this.afterRender(result);
   }
 
@@ -333,6 +453,7 @@ export abstract class VegaChart {
     try {
       this.result.view.insert(name, rows);
       this.result.view.run();
+      this.figure?.invalidate(true);
       return true;
     } catch {
       return false;
@@ -347,12 +468,14 @@ export abstract class VegaChart {
       try {
         this.result.view.data(name, rows);
         this.result.view.resize().run();
+        this.figure?.invalidate(true);
         return;
       } catch {
         /* fall through to a full re-embed */
       }
     }
     await this.render();
+    this.figure?.invalidate(true);
   }
 
   /** Await mount then re-embed — the entry point full mutators call. */
@@ -360,10 +483,23 @@ export abstract class VegaChart {
     await this.mountPromise;
     if (this.disposed) return;
     await this.render();
+    this.figure?.invalidate(true);
+  }
+
+  /**
+   * The box the chart must fill. Vega writes pixel sizes onto the embed
+   * node; measuring that node and feeding the new height back into the spec
+   * grows the chart forever. The layout surface is the parent the element
+   * sizes with CSS.
+   */
+  private layoutElement(): HTMLElement {
+    const parent = this.container.parentElement;
+    if (parent?.classList?.contains("molplot-chart__surface")) return parent;
+    return this.container;
   }
 
   protected dims(): { width: number; height: number } {
-    const rect = this.container.getBoundingClientRect?.();
+    const rect = this.layoutElement().getBoundingClientRect?.();
     const width = Math.max(1, Math.round(rect?.width || 0) || 640);
     const height = Math.max(1, Math.round(rect?.height || 0) || 320);
     return { width, height };
@@ -397,7 +533,18 @@ export abstract class VegaChart {
         this.result?.view.resize().run();
       });
     });
-    this.resizeObserver.observe(this.container);
+    const target = this.layoutElement();
+    // Headless doubles are not Elements. A real surface always is.
+    if (typeof Element !== "undefined" && !(target instanceof Element)) return;
+    this.resizeObserver.observe(target);
+  }
+
+  protected setThemeMode(mode: ThemeMode): void {
+    if (this.themeMode === mode) return;
+    this.themeMode = mode;
+    this.themeObserver?.disconnect();
+    this.themeObserver = null;
+    if (mode === "auto") this.setupThemeObserver();
   }
 
   private setupThemeObserver(): void {
@@ -412,4 +559,24 @@ export abstract class VegaChart {
       attributeFilter: ["class"],
     });
   }
+}
+
+/**
+ * `spec` with the current rows as Vega-Lite `datasets`, so the first run sees
+ * them: a named source embedded empty has no extent, and Vega warns
+ * "Infinite extent" once per channel and layer before `feed` fills it. The
+ * spec's own datasets win; `lastSpec` keeps the spec without rows.
+ */
+function withRows(
+  spec: VegaLiteSpec,
+  rows: Record<string, unknown[]>,
+): VegaLiteSpec {
+  const own = (spec as { datasets?: Record<string, unknown[]> }).datasets ?? {};
+  const seeded = Object.fromEntries(
+    Object.entries(rows).filter(
+      ([name, values]) => values.length > 0 && !(name in own),
+    ),
+  );
+  if (Object.keys(seeded).length === 0) return spec;
+  return { ...spec, datasets: { ...seeded, ...own } } as VegaLiteSpec;
 }

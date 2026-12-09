@@ -38,16 +38,20 @@ dev = [
     "hatchling",
     "pytest>=7.0",
     "pytest-cov",
-    "httpx>=0.27",
+    # starlette.testclient: plain httpx is deprecated there; httpx2 needs 3.11.
+    "httpx2>=2.18; python_version >= '3.11'",
+    "httpx>=0.27; python_version < '3.11'",
 ]
 
 # Docs: Markdown fences live in the MolCrafts theme, not this package.
 # Paper charting remains this package (`import molplot`).
 [dependency-groups]
+# The theme needs Python >= 3.12 while the package supports >= 3.10; the
+# markers keep the group resolvable for every supported Python.
 doc = [
-    "zensical>=0.0.53",
-    "molcrafts-zensical-theme>=0.3.0",
-    "molcrafts-molplot",
+    "zensical>=0.0.53; python_version >= '3.12'",
+    "molcrafts-zensical-theme>=0.3.0; python_version >= '3.12'",
+    "molcrafts-molplot; python_version >= '3.12'",
 ]
 
 [project.urls]

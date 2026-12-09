@@ -2,7 +2,7 @@
 default_install_hook_types: [pre-commit, pre-push]
 default_stages: [pre-commit, pre-push]
 
-# Local hooks mirror .github/workflows/ci.yml job-for-job so a green pre-push
+# Local hooks mirror .github/workflows/test.yml so a green pre-push
 # means a green CI. See CLAUDE.md "Build & test".
 repos:
   - repo: local
@@ -31,6 +31,13 @@ repos:
       - id: typecheck
         name: tsc typecheck
         entry: npm run typecheck
+        language: system
+        pass_filenames: false
+        stages: [pre-commit]
+
+      - id: editor-conformance
+        name: Fluent editor conformance
+        entry: npm run conformance -w page
         language: system
         pass_filenames: false
         stages: [pre-commit]

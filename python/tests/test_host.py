@@ -93,6 +93,16 @@ def test_command_moves_legend_and_export_changes():
     assert applied["ok"], applied
     after = client.get("/api/export/pdf").content
     assert after != before
+    assert (
+        client.get("/api/export/svg", params={"r": result["revision"]}).status_code
+        == 409
+    )
+    assert (
+        client.get(
+            "/api/export/svg", params={"r": applied["result"]["revision"]}
+        ).status_code
+        == 200
+    )
 
 
 def test_stale_command():
@@ -131,12 +141,21 @@ def test_cli_requires_subcommand():
         assert exc.code != 0
 
 
-def test_cli_serve_requires_script():
-    try:
-        main(["serve"])
-        raise AssertionError("expected SystemExit")
-    except SystemExit as exc:
-        assert exc.code != 0
+def test_cli_serve_accepts_empty_workspace(monkeypatch):
+    import molplot.cli as cli
+
+    received = []
+    monkeypatch.setattr(cli, "_serve", lambda args: received.append(args.scripts))
+    main(["serve", "--no-open"])
+    assert received == [[]]
+
+
+def test_result_reports_actual_dpi_by_scene_figure():
+    figures = [plt.figure(dpi=144), plt.figure(dpi=240)]
+    client = TestClient(create_app(Session(figures, script="/tmp/multi.py")))
+    result = client.get("/api/result").json()
+    first, second = result["scene"]["root"]["children"]
+    assert result["figureDpi"] == {first["id"]: 144, second["id"]: 240}
 
 
 def test_result_reports_figure_count():
@@ -237,3 +256,24 @@ def test_load_script_does_not_pick_up_leftover_figures(tmp_path):
     figs = load_script(str(script))
     assert len(figs) == 1
     assert figs[0] is not leftover
+
+
+def test_readonly_host_denies_writes_to_native_figure():
+    session = Session(kinetics_figure(), None)
+    client = TestClient(create_app(session, readonly=True))
+    catalog = client.get("/api/figures").json()
+    before = client.get("/api/result").json()
+    assert catalog["readonly"] and before["readonly"]
+    assert client.post("/api/example").status_code == 403
+    assert client.get("/api/figures").json() == catalog
+    for kind in ("set", "style", "undo", "redo"):
+        response = client.post(
+            "/api/commands",
+            json={"command": {"type": kind, "baseRevision": before["revision"]}},
+        )
+        assert response.json()["error"]["code"] == "not_editable"
+    assert client.get("/api/result").json()["revision"] == before["revision"]
+    assert (
+        client.get("/api/export/svg", params={"r": before["revision"]}).status_code
+        == 200
+    )

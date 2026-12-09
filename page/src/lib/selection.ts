@@ -1,9 +1,7 @@
 import type { BBox, Node, Role } from "@molcrafts/molplot/semantic";
 
-/** Photoshop / Origin Pro selection paint. Accent matches MolPlot teal. */
+/** Screen-space geometry for selection chrome. */
 export const SELECTION = {
-  accent: "#007d7e",
-  halo: "#ffffff",
   /** Screen-size transform handle (px). */
   handlePx: 7,
   /** SVG user-unit vertex handle. */
@@ -14,7 +12,7 @@ export const SELECTION = {
   haloWidth: 2,
 } as const;
 
-export type ChromeKind =
+type ChromeKind =
   | "figure"
   | "panel"
   | "axis-x"
@@ -42,38 +40,18 @@ export function chromeKind(node: Node): ChromeKind {
 }
 
 export function axisWhich(node: Node): "x" | "y" {
-  if (node.id.endsWith("/axis/y") || /\by axis$/i.test(node.label ?? "")) {
+  if (node.id.endsWith("/axis/y")) {
     return "y";
   }
   return "x";
 }
 
-/** Eight Photoshop-style handles, figure-fraction. */
-export function handlePoints(box: BBox): { x: number; y: number }[] {
-  const { x, y, w, h } = box;
-  const mx = x + w / 2;
-  const my = y + h / 2;
-  return [
-    { x, y },
-    { x: mx, y },
-    { x: x + w, y },
-    { x, y: my },
-    { x: x + w, y: my },
-    { x, y: y + h },
-    { x: mx, y: y + h },
-    { x: x + w, y: y + h },
-  ];
-}
-
 /**
  * Origin-style axis strip along the panel edge, figure-fraction.
- * `thickness` is a fraction of the panel’s short side.
+ * Thickness is measured in figure-fraction coordinates.
  */
-export function axisStrip(
-  panel: BBox,
-  which: "x" | "y",
-  thickness = 0.012,
-): BBox {
+export function axisStrip(panel: BBox, which: "x" | "y"): BBox {
+  const thickness = 0.012;
   if (which === "x") {
     return {
       x: panel.x,

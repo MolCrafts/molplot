@@ -77,12 +77,13 @@ def collect_figures(
     return out
 
 
-def load_script(path: str) -> list[Any]:
+def load_script(path: str, *, source: bytes | None = None) -> list[Any]:
     from pathlib import Path
 
     from matplotlib import pyplot as plt
 
-    source = Path(path).read_text(encoding="utf-8")
+    if source is None:
+        source = Path(path).read_bytes()
     ns: dict[str, Any] = {"__name__": "__main__", "__file__": str(Path(path).resolve())}
     before = set(plt.get_fignums())
     with _ignore_savefig():

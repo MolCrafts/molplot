@@ -8,9 +8,7 @@ Editor v0 lives next to the existing charting product, not inside it.
 - Core/semantic layers must not import a backend.
 - `@molcrafts/molplot` public chart API is unchanged; Engine is not re-exported.
 - Figure workbench lives in `page/`, not in `core` and not in `examples/`.
-  Chrome is `WorkbenchShell` / `IconButton` / `PanelTabStrip` copied from
-  molcrafts-ui (MolVis 0.3.0 layout engine: overlay rails, snap-close,
-  1280/1580 drawers). The page talks to the Python host over `/api/result`,
+  The editor uses Fluent UI React v9, Griffel and react-resizable-panels. The page talks to the Python host over `/api/result`,
   `/api/commands`, `/api/export/{fmt}`. It imports generated Scene types
   only — never Engine. Workbench presets are a host extra on that same
   surface (`style` on the result payload; `{type: style}` on `/api/commands`),

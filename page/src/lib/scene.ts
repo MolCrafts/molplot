@@ -5,18 +5,10 @@ import type {
   Node,
   Role,
 } from "@molcrafts/molplot/semantic";
+import type { HostResult } from "./host";
 
-export interface WalkedNode {
-  node: Node;
-  depth: number;
-}
-
-export function walk(node: Node, depth = 0): WalkedNode[] {
-  const out: WalkedNode[] = [{ node, depth }];
-  for (const child of node.children) {
-    out.push(...walk(child, depth + 1));
-  }
-  return out;
+export function walk(node: Node): Node[] {
+  return [node, ...node.children.flatMap(walk)];
 }
 
 export function findNode(root: Node, id: string): Node | undefined {
@@ -44,9 +36,7 @@ export function nodePath(root: Node, id: string): Node[] {
 }
 
 export function findByRole(root: Node, role: Role): Node[] {
-  return walk(root)
-    .filter((item) => item.node.role === role)
-    .map((item) => item.node);
+  return walk(root).filter((node) => node.role === role);
 }
 
 export function bboxOf(node: Node): BBox | undefined {
@@ -66,7 +56,7 @@ export function editState(
 }
 
 export function nodeTitle(node: Node): string {
-  return node.label || node.components.text?.content || node.id;
+  return node.components.text?.content || node.label || node.id;
 }
 
 export function defaultSelection(root: Node): string {
@@ -77,8 +67,16 @@ export function defaultSelection(root: Node): string {
   return root.id;
 }
 
-export function scriptStem(script: string | undefined): string {
+export function scriptStem(script: string | null): string {
   if (!script) return "figure";
-  const name = script.split(/[/\\]/).pop() || "figure";
-  return name.replace(/\.py$/i, "") || "figure";
+  return script.replace(/^.*[/\\]/, "").replace(/\.py$/i, "");
+}
+
+export function nodeDpi(result: HostResult, nodeId: string): number {
+  if (result.scene.engineId === "vega") return 96; // Vega lengths are CSS pixels.
+  for (const ancestor of nodePath(result.scene.root, nodeId).reverse()) {
+    const dpi = result.figureDpi?.[ancestor.id];
+    if (dpi !== undefined) return dpi;
+  }
+  throw new Error(`Missing figure DPI for artist ${nodeId}`);
 }

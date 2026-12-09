@@ -1,7 +1,7 @@
 {
   "name": "molplot",
   "version": "0.1.7",
-  "description": "MolPlot — Vega-Lite scientific charting with a unified, matplotlib-portable preset",
+  "description": "MolPlot \u2014 Vega-Lite scientific charting with a unified, matplotlib-portable preset",
   "author": "Roy Kid",
   "license": "BSD-3-Clause",
   "private": true,
@@ -12,6 +12,8 @@
   ],
   "scripts": {
     "prepare": "node -e \"process.exit(process.env.CI ? 0 : 1)\" || pre-commit install --hook-type pre-commit --hook-type pre-push",
+    "build:host-document": "node page/scripts/build-host-document.mjs",
+    "check:host-document": "node page/scripts/build-host-document.mjs --check",
     "build:presets": "node scripts/build-presets.mjs",
     "check:presets": "node scripts/build-presets.mjs --check",
     "build:schema": "node scripts/build-schema.mjs",
@@ -30,12 +32,13 @@
     "typecheck:page": "npm run typecheck -w page",
     "typecheck": "npm run typecheck:core && npm run typecheck:page && npm run typecheck -w examples-web",
     "test:core": "npm run test -w core",
-    "test:page": "npm run test -w page",
+    "test:page": "npm run check:host-document && npm run test -w page",
     "test:python": "bash scripts/run-python-tests.sh",
     "test": "npm run test:core && npm run test:page && npm run test:python",
     "release:core:check": "npm run release:check -w core",
     "lint": "biome check --write",
-    "check:biome": "biome check"
+    "check:biome": "biome check",
+    "test:e2e": "npm run test:e2e -w page"
   },
   "devDependencies": {
     "@biomejs/biome": "2.4.16",

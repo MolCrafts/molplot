@@ -1,168 +1,166 @@
-import { type JSX, useState } from "react";
-import { EmptyState } from "@/components/ui/empty-state";
 import {
+  createTableColumn,
+  DataGrid,
+  DataGridBody,
+  DataGridCell,
+  DataGridHeader,
+  DataGridHeaderCell,
+  DataGridRow,
+  Field,
+  makeStyles,
   Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
+  tokens,
+} from "@fluentui/react-components";
 import { formatScience } from "@/lib/format";
-import type { Dataset, HostResult } from "@/lib/host";
-import { cn } from "@/lib/utils";
+import type { HostResult } from "@/lib/host";
+import { EmptyState } from "./EmptyState";
 
 export interface DatumRef {
   nodeId: string;
   index: number;
 }
-
+const useStyles = makeStyles({
+  headerLabel: { justifyContent: "flex-end" },
+  grid: { display: "table", width: "100%", tableLayout: "auto" },
+  rows: { display: "table-row-group" },
+  row: { display: "table-row" },
+  numeric: {
+    display: "table-cell",
+    textAlign: "right",
+    whiteSpace: "nowrap",
+    width: "1%",
+  },
+  flexible: { display: "table-cell", textAlign: "right" },
+  data: { display: "grid", gap: tokens.spacingVerticalS, minWidth: 0 },
+  records: {
+    overflow: "auto",
+    maxHeight: "24rem",
+    fontVariantNumeric: "tabular-nums",
+  },
+});
 export function DataPanel({
   result,
   selectedId,
   highlighted,
+  onExample,
   onSelect,
   onHighlight,
 }: {
-  result: HostResult | null;
+  result: HostResult;
+  onExample?: () => void;
   selectedId: string | null;
   highlighted: DatumRef | null;
   onSelect: (id: string) => void;
   onHighlight: (datum: DatumRef | null) => void;
-}): JSX.Element {
-  const datasets = result?.datasets ?? [];
-  const [picked, setPicked] = useState<string | null>(null);
-  const activeId =
-    (picked && datasets.some((item) => item.nodeId === picked)
-      ? picked
-      : null) ??
-    (selectedId && datasets.some((item) => item.nodeId === selectedId)
-      ? selectedId
-      : null) ??
-    datasets[0]?.nodeId ??
-    null;
-  const active = datasets.find((item) => item.nodeId === activeId);
-
-  if (!result) {
+}) {
+  const styles = useStyles();
+  const datasets = result.datasets ?? [];
+  const active = datasets.find((d) => d.nodeId === selectedId) ?? datasets[0];
+  if (!active)
     return (
       <EmptyState
-        density="compact"
-        title="No figure loaded"
-        description="Open a script with molplot serve."
+        compact
+        heading="No series data"
+        action={
+          result.scene.engineId === "vega"
+            ? "Open figure file"
+            : "Open example figure"
+        }
+        onAction={onExample}
       />
     );
-  }
-  if (!active) {
-    return <EmptyState density="compact" title="No series data" />;
-  }
-
+  const items = Array.from(
+    { length: active.columns[0]?.values.length ?? 0 },
+    (_, index) => index,
+  );
+  const columns = [
+    createTableColumn<number>({
+      columnId: "row",
+      renderHeaderCell: () => "#",
+      renderCell: (i) => i + 1,
+    }),
+    ...active.columns.map((column, index) =>
+      createTableColumn<number>({
+        columnId: index,
+        renderHeaderCell: () => column.name,
+        renderCell: (i) =>
+          Number.isFinite(column.values[i])
+            ? formatScience(column.values[i])
+            : "—",
+      }),
+    ),
+  ];
   return (
-    <div className="flex h-full min-h-0 flex-col">
-      <div className="shrink-0 p-2">
+    <div className={styles.data}>
+      <Field label="Dataset">
         <Select
+          appearance="underline"
           value={active.nodeId}
-          onValueChange={(value) => {
-            setPicked(value);
-            onSelect(value);
+          onChange={(_, d) => {
+            onSelect(d.value);
             onHighlight(null);
           }}
         >
-          <SelectTrigger
-            size="sm"
-            aria-label="Dataset"
-            className="h-control-compact w-full bg-surface"
-          >
-            <SelectValue />
-          </SelectTrigger>
-          <SelectContent>
-            {datasets.map((dataset) => (
-              <SelectItem key={dataset.nodeId} value={dataset.nodeId}>
-                {dataset.label}
-              </SelectItem>
-            ))}
-          </SelectContent>
+          {datasets.map((d) => (
+            <option key={d.nodeId} value={d.nodeId}>
+              {d.label}
+            </option>
+          ))}
         </Select>
-      </div>
-      <DataList
-        dataset={active}
-        highlighted={highlighted}
-        onHighlight={onHighlight}
-        onSelect={onSelect}
-      />
-    </div>
-  );
-}
-
-function DataList({
-  dataset,
-  highlighted,
-  onHighlight,
-  onSelect,
-}: {
-  dataset: Dataset;
-  highlighted: DatumRef | null;
-  onHighlight: (datum: DatumRef | null) => void;
-  onSelect: (id: string) => void;
-}): JSX.Element {
-  const columns = dataset.columns;
-  const rowCount = columns[0]?.values.length ?? 0;
-  return (
-    <div className="min-h-0 flex-1 overflow-auto border-t border-border">
-      <table className="w-full border-collapse text-micro">
-        <thead className="sticky top-0 z-10 bg-surface">
-          <tr className="text-muted-foreground">
-            <th className="px-2 py-1 text-left font-medium">#</th>
-            {columns.map((column) => (
-              <th key={column.name} className="px-2 py-1 text-left font-medium">
-                {column.name}
-              </th>
-            ))}
-          </tr>
-        </thead>
-        <tbody>
-          {Array.from({ length: rowCount }, (_, row) => {
-            const active =
-              highlighted?.nodeId === dataset.nodeId &&
-              highlighted.index === row;
-            return (
-              <tr
-                key={`${dataset.nodeId}:${columns[0]?.values[row]}:${columns[1]?.values[row]}`}
-                className={cn(
-                  "cursor-pointer",
-                  active
-                    ? "bg-accent-soft"
-                    : row % 2 === 0
-                      ? "bg-background hover:bg-interactive"
-                      : "bg-paper hover:bg-interactive",
-                )}
-                onClick={() => {
-                  onSelect(dataset.nodeId);
-                  onHighlight({ nodeId: dataset.nodeId, index: row });
-                }}
-              >
-                <td className="px-2 py-1 font-mono text-muted-foreground">
-                  {row + 1}
-                </td>
-                {columns.map((column) => (
-                  <td
-                    key={column.name}
-                    className={cn(
-                      "px-2 py-1 font-mono",
-                      active ? "text-accent" : "",
-                    )}
-                  >
-                    {formatCell(column.values[row])}
-                  </td>
-                ))}
-              </tr>
+      </Field>
+      <div className={styles.records}>
+        <DataGrid
+          className={styles.grid}
+          aria-label={`${active.label} data points`}
+          items={items}
+          columns={columns}
+          selectionMode="single"
+          selectedItems={
+            highlighted?.nodeId === active.nodeId ? [highlighted.index] : []
+          }
+          onSelectionChange={(_, d) => {
+            const [index] = d.selectedItems;
+            onSelect(active.nodeId);
+            onHighlight(
+              typeof index === "number"
+                ? { nodeId: active.nodeId, index }
+                : null,
             );
-          })}
-        </tbody>
-      </table>
+          }}
+        >
+          <DataGridHeader className={styles.rows}>
+            <DataGridRow className={styles.row} selectionCell={null}>
+              {({ renderHeaderCell, columnId }) => (
+                <DataGridHeaderCell
+                  button={{ className: styles.headerLabel }}
+                  className={columnId === 0 ? styles.flexible : styles.numeric}
+                >
+                  {renderHeaderCell()}
+                </DataGridHeaderCell>
+              )}
+            </DataGridRow>
+          </DataGridHeader>
+          <DataGridBody<number> className={styles.rows}>
+            {({ rowId, item }) => (
+              <DataGridRow<number>
+                className={styles.row}
+                selectionCell={null}
+                key={rowId}
+              >
+                {({ renderCell, columnId }) => (
+                  <DataGridCell
+                    className={
+                      columnId === 0 ? styles.flexible : styles.numeric
+                    }
+                  >
+                    {renderCell(item)}
+                  </DataGridCell>
+                )}
+              </DataGridRow>
+            )}
+          </DataGridBody>
+        </DataGrid>
+      </div>
     </div>
   );
-}
-
-function formatCell(value: number | undefined): string {
-  if (value == null || !Number.isFinite(value)) return "—";
-  return formatScience(value);
 }

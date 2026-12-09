@@ -8,7 +8,7 @@ an install hint — the user installs them in this Python environment.
 
 from __future__ import annotations
 
-import importlib
+import importlib.util
 import shutil
 import subprocess
 from typing import Any
@@ -17,6 +17,7 @@ from matplotlib.colors import to_hex
 from matplotlib.font_manager import font_scalings
 
 from molplot.preset import PRESET_NAMES, PRESETS
+from molplot.style import register_scienceplots
 
 SCRIPT_SOURCE = "script"
 CUSTOM_SOURCE = "custom"
@@ -120,11 +121,10 @@ class StyleError(Exception):
 
 
 def module_available(name: str) -> bool:
-    try:
-        importlib.import_module(name)
-    except ImportError:
-        return False
-    return True
+    """Whether ``name`` is installed. Finds it without importing it: importing
+    scienceplots registers its styles through deprecated matplotlib functions,
+    and seaborn is slow to import."""
+    return importlib.util.find_spec(name) is not None
 
 
 def latex_usable() -> bool:
@@ -175,7 +175,7 @@ def _molplot_styles() -> list[dict[str, str]]:
 
 
 def _scienceplots_style_ids() -> list[str]:
-    if not module_available("scienceplots"):
+    if not register_scienceplots():
         return list(SCIENCEPLOTS_STYLES)
     import matplotlib.style as mstyle
 
@@ -451,8 +451,8 @@ def apply_source(source: str, name: str, rc: dict[str, Any] | None = None) -> No
         return
     if source == "scienceplots":
         import matplotlib as mpl
-        import scienceplots  # noqa: F401
 
+        register_scienceplots()  # availability was checked above
         plt.style.use(name)
         if mpl.rcParams["text.usetex"] and not latex_usable():
             disable_usetex()

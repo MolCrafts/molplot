@@ -13,6 +13,7 @@ scienceplots base) for users who want just the tokens.
 from __future__ import annotations
 
 import contextlib
+import importlib.util
 from pathlib import Path
 from typing import Any, Iterator
 
@@ -24,14 +25,39 @@ _PRESETS_DIR = Path(__file__).parent / "presets"
 _registered = False
 
 
-def _ensure_scienceplots() -> bool:
-    """Import scienceplots so its styles register. Returns False if absent."""
-    try:
-        import scienceplots  # noqa: F401
+def _register_styles(paths: list[Path]) -> None:
+    """Add style files to matplotlib's library, keyed by file stem.
 
-        return True
-    except ImportError:
-        return False
+    Each file is read with the stable public ``matplotlib.rc_params_from_file``
+    (``use_default_template=False`` keeps only the file's own keys), not with
+    ``matplotlib.style``'s directory readers: those are private, were moved in
+    3.11 and are deprecated for removal in 3.13.
+    """
+    import matplotlib as mpl
+    import matplotlib.style as mstyle
+
+    for path in paths:
+        mstyle.library.setdefault(path.stem, {}).update(mpl.rc_params_from_file(path, use_default_template=False))
+    mstyle.available[:] = sorted(mstyle.library.keys())
+
+
+_scienceplots: bool | None = None
+
+
+def register_scienceplots() -> bool:
+    """Register the scienceplots style sheets. Returns False if it is absent.
+
+    The files under its ``styles/`` are read directly. ``import scienceplots``
+    would register them through the matplotlib functions deprecated in 3.11.
+    """
+    global _scienceplots
+    if _scienceplots is None:
+        spec = importlib.util.find_spec("scienceplots")
+        locations = list(spec.submodule_search_locations or []) if spec else []
+        if locations:
+            _register_styles(sorted((Path(locations[0]) / "styles").rglob("*.mplstyle")))
+        _scienceplots = bool(locations)
+    return _scienceplots
 
 
 def register() -> None:
@@ -39,27 +65,14 @@ def register() -> None:
     global _registered
     if _registered:
         return
-    # Read each generated style file into an ``RcParams`` via the stable public
-    # ``matplotlib.rc_params_from_file`` (``use_default_template=False`` keeps only
-    # the file's own keys). This mirrors what matplotlib's own — private and
-    # version-unstable — ``style.core.read_style_directory`` does, without
-    # importing it (it was removed in newer matplotlib).
-    import matplotlib as mpl
-    import matplotlib.style as mstyle
-
-    styles = {
-        path.stem: mpl.rc_params_from_file(path, use_default_template=False)
-        for path in sorted(_PRESETS_DIR.glob("*.mplstyle"))
-    }
-    mstyle.library.update(styles)
-    mstyle.available[:] = sorted(mstyle.library.keys())
+    _register_styles(sorted(_PRESETS_DIR.glob("*.mplstyle")))
     _registered = True
 
 
 def science_base(name: str = DEFAULT_PRESET) -> list[str]:
     """The scienceplots base style names layered under a preset's overlay."""
     base = list(get_preset(name)["sciencePlotsBase"])
-    return base if _ensure_scienceplots() else []
+    return base if register_scienceplots() else []
 
 
 def _style_stack(name: str, mode: Mode) -> list[Any]:

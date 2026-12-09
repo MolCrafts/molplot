@@ -92,6 +92,30 @@ describe("lineSpec", () => {
     const markerLayer = spec.layer[1];
     expect(markerLayer.transform[0].filter.oneOf).toEqual(["a"]);
   });
+
+  it("gives series their own width and opacity without a Vega-Lite warning", () => {
+    const spec = S(
+      lineSpec(
+        {
+          series: [
+            { id: "a", label: "A", width: 2.5, opacity: 1 },
+            { id: "b", label: "B", width: 3, opacity: 0.5 },
+          ],
+        },
+        light,
+      ),
+    );
+    const encoding = spec.layer[0].encoding;
+    expect(encoding.strokeWidth.scale).toEqual({
+      domain: ["A", "B"],
+      range: [2.5, 3],
+    });
+    expect(encoding.opacity.scale).toEqual({
+      domain: ["A", "B"],
+      range: [1, 0.5],
+    });
+    expect(compiled(spec).warnings).toEqual([]);
+  });
 });
 
 describe("scatterSpec", () => {

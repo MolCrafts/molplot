@@ -217,7 +217,9 @@ export function lineSpec(
   if (!uniformWidth) {
     lineEncoding.strokeWidth = {
       field: "key",
-      type: "nominal",
+      // Ordinal: the domain fixes the order. A nominal size channel makes
+      // Vega-Lite warn "should not be used with an unsorted discrete field".
+      type: "ordinal",
       scale: { domain: keys, range: widths },
       legend: null,
     };
@@ -225,7 +227,7 @@ export function lineSpec(
   if (!uniformOpacity) {
     lineEncoding.opacity = {
       field: "key",
-      type: "nominal",
+      type: "ordinal",
       scale: { domain: keys, range: opacities },
       legend: null,
     };

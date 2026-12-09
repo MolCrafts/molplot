@@ -29,6 +29,27 @@ describe("LineChart", () => {
     chart.dispose();
   });
 
+  it("embeds the rows in the spec, so the first run has data", async () => {
+    const chart = new LineChart(container, {
+      series: [
+        { id: "a", label: "A", initialPoints: [{ x: 0, y: 1 }] },
+        { id: "b" },
+      ],
+    });
+    await chart.ready();
+    expect(fake.specs[0].datasets).toEqual({
+      table: [{ s: "a", key: "A", i: 0, x: 0, y: 1 }],
+    });
+    chart.dispose();
+  });
+
+  it("embeds no dataset while every series is empty", async () => {
+    const chart = new LineChart(container, { series: [{ id: "a" }] });
+    await chart.ready();
+    expect(fake.specs[0].datasets).toBeUndefined();
+    chart.dispose();
+  });
+
   it("appendPoints pushes a cheap data update (no re-embed)", async () => {
     const chart = new LineChart(container, { series: [{ id: "a" }] });
     await chart.ready();

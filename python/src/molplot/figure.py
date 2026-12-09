@@ -7,7 +7,7 @@ two panel columns or the full page (7 in) above that, with square panels, at
 300 dpi. ``figsize`` / ``dpi`` passed explicitly win.
 
 >>> import molplot as mpl
->>> mpl.style.use("molplot-paper")
+>>> mpl.use("molplot-paper")
 >>> fig, ax = mpl.subplots()                 # 3.3 x 3.3 in
 >>> fig, axs = mpl.subplots(1, 3)            # 7.0 x 2.33 in
 >>> fig, axd = mpl.subplot_mosaic("AAB;CDB") # 7.0 x 4.67 in

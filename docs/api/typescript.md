@@ -27,6 +27,36 @@ npm install @molcrafts/molplot
 
 `lineSpec(config, theme, size?)`, `scatterSpec`, `barSpec`, `ganttSpec`. `VL_SCHEMA`. `getPreset`, `presetNames`, `PRESETS`, `DEFAULT_PRESET`, `resolveTheme`, `vegaConfig`, `CHART_PALETTE`.
 
+### Research figures
+
+Supply `band: {sd}` or `band: {lower, upper}` alongside a line series'
+`initialPoints`. Line series and scatter configs take `xerr` and `yerr` as
+nonnegative magnitudes or absolute `{lower, upper}` arrays.
+
+```ts
+import { annotateSpec, intervalSpec, panelsSpec, RawChart, resolveTheme } from "@molcrafts/molplot";
+
+const dots = intervalSpec({
+  categories: ["A", "B"],
+  series: [{ id: "sample", values: [2, 4], xerr: [0.2, 0.4] }],
+  labels: true,
+}, resolveTheme("light"));
+const marked = annotateSpec(dots, [
+  { type: "rule", axis: "x", at: 0, dash: [5, 3], label: "Baseline" },
+  { type: "span", axis: "y", at: "A", end: "A" },
+]);
+const spec = panelsSpec([
+  { spec: dots, title: "Observations" },
+  { spec: marked, title: "Reference", ratio: 1.2 },
+], { layout: "row", title: "Comparison", subtitle: "Two categories", caption: "Bars show ±1 SD." });
+new RawChart(container, { spec });
+```
+
+`annotateSpec` also accepts `text` marks with `x`, `y`, `label` and optional
+`dx`, `dy`, and `bracket` marks with `x`, `y`, `x2`, `y2`, `label`.
+`panelsSpec` supports `row`, `column` and `grid` with `columns`.
+The base plot `width` is in pixels. All panels use the first panel's preset.
+
 ## Element
 
 `defineMolplotChart()` registers the element. Use `parseSpec` to read its specification. Attributes include `preset`, `theme`, `interactive`, `width`, `aspect`, `spec`, and `mode` (`readonly` by default or `edit`). The chart fills its host. It emits `molplot:ready` and `molplot:error`.

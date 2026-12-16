@@ -72,16 +72,34 @@ def _draw_point(ax: Any, rows: list[dict], enc: dict, mark: dict) -> bool:
     color = enc.get("color")
     cf = color.field if color else None
     cmap = color_map(color)
+    if mark.get("opacity") == 0:
+        return False
+    if "yOffset" in enc:
+        for key in enc["yOffset"].sort:
+            group = [r for r in rows if r[cf] == key]
+            ax.scatter(
+                [r[xf] for r in group],
+                [_position(ax, r, enc, "y") for r in group],
+                s=mark["size"],
+                color=cmap.mapping[key],
+                label=key,
+                zorder=3,
+            )
+        return True
     xs = [r[xf] for r in rows]
     ys = [r[yf] for r in rows]
     size = mark.get("size", 36)
     alpha = mark.get("opacity")
     if cmap.kind == "quantitative" and cf:
-        sc = ax.scatter(xs, ys, c=[r[cf] for r in rows], cmap=cmap.mapping, s=size, alpha=alpha)
+        sc = ax.scatter(
+            xs, ys, c=[r[cf] for r in rows], cmap=cmap.mapping, s=size, alpha=alpha
+        )
         if color.wants_legend:
             ax.figure.colorbar(sc, ax=ax)
     elif cmap.kind == "nominal" and cf:
-        ax.scatter(xs, ys, c=[cmap.mapping.get(r[cf]) for r in rows], s=size, alpha=alpha)
+        ax.scatter(
+            xs, ys, c=[cmap.mapping.get(r[cf]) for r in rows], s=size, alpha=alpha
+        )
     elif cmap.kind == "literal" and cf:
         ax.scatter(xs, ys, c=[r[cf] for r in rows], s=size, alpha=alpha)
     else:
@@ -103,7 +121,9 @@ def _draw_bar(ax: Any, rows: list[dict], enc: dict, mark: dict) -> bool:
     stacked = bool(val_ch.stack)
     grouped = "xOffset" in enc or "yOffset" in enc
     opacity = enc.get("opacity")
-    overlay_alpha = opacity.value if (opacity is not None and opacity.is_value) else None
+    overlay_alpha = (
+        opacity.value if (opacity is not None and opacity.is_value) else None
+    )
 
     cats = list(dict.fromkeys(r[cat_f] for r in rows))
     keys = list(dict.fromkeys(r[color_field] for r in rows)) if color_field else [None]
@@ -123,9 +143,25 @@ def _draw_bar(ax: Any, rows: list[dict], enc: dict, mark: dict) -> bool:
         label = None if key is None else str(key)
         offs = pos - band / 2 + bar_w * (gi + 0.5) if grouped else pos
         if horizontal:
-            ax.barh(offs, vals, height=bar_w, left=bottoms if stacked else None, color=color_v, label=label, alpha=overlay_alpha)
+            ax.barh(
+                offs,
+                vals,
+                height=bar_w,
+                left=bottoms if stacked else None,
+                color=color_v,
+                label=label,
+                alpha=overlay_alpha,
+            )
         else:
-            ax.bar(offs, vals, width=bar_w, bottom=bottoms if stacked else None, color=color_v, label=label, alpha=overlay_alpha)
+            ax.bar(
+                offs,
+                vals,
+                width=bar_w,
+                bottom=bottoms if stacked else None,
+                color=color_v,
+                label=label,
+                alpha=overlay_alpha,
+            )
         if stacked:
             bottoms += vals
 
@@ -151,7 +187,11 @@ def _draw_interval(ax: Any, rows: list[dict], enc: dict, mark: dict) -> bool:
     op_map = numeric_map(opacity)
     y = enc.get("y")
     y_field = y.field if y and y.field else "label"
-    labels = list(y.sort) if (y and y.sort) else list(dict.fromkeys(r[y_field] for r in rows))
+    labels = (
+        list(y.sort)
+        if (y and y.sort)
+        else list(dict.fromkeys(r[y_field] for r in rows))
+    )
     ypos = {lbl: i for i, lbl in enumerate(labels)}
     xf = enc["x"].field if enc.get("x") else "start"
     x2f = enc["x2"].field if enc.get("x2") else "end"
@@ -159,11 +199,21 @@ def _draw_interval(ax: Any, rows: list[dict], enc: dict, mark: dict) -> bool:
     seen: set = set()
     for r in rows:
         start, end = as_number(r[xf]), as_number(r[x2f])
-        color_v = cmap.mapping.get(r.get(color_field)) if cmap.kind == "nominal" else None
+        color_v = (
+            cmap.mapping.get(r.get(color_field)) if cmap.kind == "nominal" else None
+        )
         alpha = op_map.get(r.get(op_field)) if op_map else None
         group = r.get(color_field)
         label = None if group in seen or group is None else str(group)
-        ax.barh(ypos[r[y_field]], end - start, left=start, height=0.6, color=color_v, alpha=alpha, label=label)
+        ax.barh(
+            ypos[r[y_field]],
+            end - start,
+            left=start,
+            height=0.6,
+            color=color_v,
+            alpha=alpha,
+            label=label,
+        )
         seen.add(group)
 
     ax.set_yticks(range(len(labels)))
@@ -181,53 +231,161 @@ def _draw_bar_or_interval(ax: Any, rows: list[dict], enc: dict, mark: dict) -> b
     return _draw_bar(ax, rows, enc, mark)
 
 
-def _draw_rule(ax: Any, rows: list[dict], enc: dict, mark: dict) -> bool:
-    """Rule segments: (x,y)→(x2,y) or (x,y)→(x,y2) or both endpoints free."""
-    if not rows:
-        return False
-    color = mark.get("color")
-    lw = mark.get("strokeWidth", 1.5)
+def _color(row, enc, mark, rows):
+    ch = enc.get("color")
+    if not ch:
+        return mark.get("color")
+    cmap = color_map(ch)
+    value = row[ch.field]
+    if cmap.kind == "nominal":
+        return cmap.mapping[value]
+    if cmap.kind == "quantitative":
+        from matplotlib import colormaps, colors
+
+        values = [r[ch.field] for r in rows]
+        return colormaps[cmap.mapping](
+            colors.Normalize(min(values), max(values))(value)
+        )
+    return value
+
+
+def _position(ax, r, enc, a):
+    ch = enc[a]
+    v = r[ch.field]
+    if ch.type == "temporal":
+        return as_number(v)
+    if ch.type != "nominal":
+        return v
+    labels = ch.sort or tuple(
+        t.get_text() for t in getattr(ax, "get_" + a + "ticklabels")()
+    )
+    pos = labels.index(v if ch.sort else str(v))
+    offset = enc.get(a + "Offset")
+    if offset:
+        keys = offset.sort
+        pos += ((keys.index(r[offset.field]) + 0.5) / len(keys) - 0.5) * (
+            1 - ch.scale.padding_inner
+        )
+    return pos
+
+
+def _draw_area(ax, rows, enc, mark):
+    groups = {}
     for r in rows:
-        x = enc.get("x")
-        y = enc.get("y")
-        x2 = enc.get("x2")
-        y2 = enc.get("y2")
-        x0 = r[x.field] if x and x.field else r.get("x")
-        y0 = r[y.field] if y and y.field else r.get("y")
-        x1 = r[x2.field] if x2 and x2.field else (r.get("x2", x0))
-        y1 = r[y2.field] if y2 and y2.field else (r.get("y2", y0))
-        ax.plot([x0, x1], [y0, y1], color=color, linewidth=lw, solid_capstyle="butt")
+        groups.setdefault(r[enc["detail"].field], []).append(r)
+    for group in groups.values():
+        group.sort(key=lambda r: r[enc["x"].field])
+        ax.fill_between(
+            *([r[enc[a].field] for r in group] for a in ("x", "y", "y2")),
+            color=_color(group[0], enc, mark, rows),
+            alpha=mark["opacity"],
+            linewidth=0,
+        )
     return False
 
 
-def _draw_text(ax: Any, rows: list[dict], enc: dict, mark: dict) -> bool:
-    if not rows:
-        return False
-    xf = enc["x"].field if enc.get("x") else "x"
-    yf = enc["y"].field if enc.get("y") else "y"
-    tf = enc["text"].field if enc.get("text") else "label"
-    color = mark.get("color")
-    size = mark.get("fontSize", 10)
-    # Approximate Vega dy (px down) as a small data offset is hard; use annotate.
-    dy = mark.get("dy", 0) or 0
-    dx = mark.get("dx", 0) or 0
+def _draw_rect(ax, rows, enc, mark):
+    a = "x" if "x" in enc else "y"
     for r in rows:
-        ax.annotate(
-            str(r.get(tf, "")),
-            xy=(r[xf], r[yf]),
-            xytext=(dx, -dy if dy else 0),
-            textcoords="offset points",
-            color=color,
-            fontsize=size,
+        start = _position(ax, r, enc, a)
+        end = r[enc.get(a + "2", enc[a]).field]
+        if enc[a].type == "nominal":
+            labels = [t.get_text() for t in getattr(ax, "get_" + a + "ticklabels")()]
+            end = labels.index(str(end))
+            start, end = min(start, end) - 0.5, max(start, end) + 0.5
+        elif enc[a].type == "temporal":
+            end = as_number(end)
+        (ax.axhspan if a == "y" else ax.axvspan)(
+            start, end, color=mark["color"], alpha=mark["opacity"], zorder=0
+        )
+    return False
+
+
+def _draw_rule(ax, rows, enc, mark):
+    for r in rows:
+        style = dict(
+            color=_color(r, enc, mark, rows), linewidth=mark.get("strokeWidth", 1)
+        )
+        if mark.get("strokeDash"):
+            style["linestyle"] = (0, mark["strokeDash"])
+        if "x" not in enc:
+            ax.axhline(_position(ax, r, enc, "y"), **style)
+        elif "y" not in enc:
+            ax.axvline(_position(ax, r, enc, "x"), **style)
+        else:
+            x, y = (_position(ax, r, enc, a) for a in ("x", "y"))
+            if "x2" in enc and "y2" in enc:
+                ax.annotate(
+                    "",
+                    xy=(x, y),
+                    xytext=(r[enc["x2"].field], r[enc["y2"].field]),
+                    arrowprops=dict(arrowstyle="-", shrinkA=0, shrinkB=0, **style),
+                )
+            elif "x2" in enc or "y2" in enc:
+                a = "x" if "x2" in enc else "y"
+                low = x if a == "x" else y
+                high = r[enc[a + "2"].field]
+                mid = (low + high) / 2
+                ax.errorbar(
+                    mid if a == "x" else x,
+                    mid if a == "y" else y,
+                    fmt="none",
+                    **{a + "err": abs(high - low) / 2},
+                    **style,
+                )
+            else:
+                ax.plot([x, x], [y, y], **style)
+    return False
+
+
+def _draw_tick(ax, rows, enc, mark):
+    for r in rows:
+        ax.plot(
+            _position(ax, r, enc, "x"),
+            _position(ax, r, enc, "y"),
+            marker="_" if mark["orient"] == "horizontal" else "|",
+            markersize=mark["size"],
+            color=mark["color"],
+            linestyle="none",
+        )
+    return False
+
+
+def _draw_text(ax, rows, enc, mark):
+    from matplotlib.transforms import offset_copy
+
+    base = (
+        ax.transData
+        if "x" in enc and "y" in enc
+        else ax.get_yaxis_transform()
+        if "y" in enc
+        else ax.get_xaxis_transform()
+    )
+    transform = offset_copy(
+        base, fig=ax.figure, x=mark.get("dx", 0), y=-mark.get("dy", 0), units="points"
+    )
+    for r in rows:
+        x, y = (_position(ax, r, enc, a) if a in enc else 0.5 for a in ("x", "y"))
+        value = r[enc["text"].field] if "text" in enc else r["label"]
+        ax.text(
+            x,
+            y,
+            format(value, ".2f")
+            if enc.get("text") and enc["text"].type == "quantitative"
+            else str(value),
+            transform=transform,
+            color=_color(r, enc, mark, rows),
+            fontsize=mark.get("fontSize"),
             ha=mark.get("align", "center"),
-            va={"top": "top", "bottom": "bottom", "middle": "center"}.get(
-                mark.get("baseline", "middle"), "center"
-            ),
+            va={"top": "top", "bottom": "bottom"}.get(mark.get("baseline"), "center"),
         )
     return False
 
 
 MARK_ENCODERS = {
+    "area": _draw_area,
+    "rect": _draw_rect,
+    "tick": _draw_tick,
     "line": _draw_line,
     "point": _draw_point,
     "circle": _draw_point,

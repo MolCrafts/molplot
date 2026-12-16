@@ -44,6 +44,24 @@ are valid for both matplotlib and Vega-Lite.
 because `mode` is light/dark. `gantt_spec` tasks use `status` (not the
 TypeScript `statusGroup`).
 
+### Research figures
+
+`line_spec` accepts a per-series `band={"sd": [...]}` or
+`band={"lower": [...], "upper": [...]}`. Each line series and the
+`scatter_spec` keyword arguments accept `xerr` and `yerr`. Pass nonnegative
+magnitudes or a dictionary of absolute `lower` and `upper` endpoints.
+
+| Builder | Arguments |
+|---|---|
+| `interval_spec(categories, series, labels=True)` | Each series has `id`, `values`, optional `xerr`, `label` and `color`. Groups share a category and have separate vertical positions. |
+| `annotate_spec(spec, marks)` | A list of marks in data coordinates. A `rule` takes `axis`, `at` and optional `label`, `width` and `dash`. A `span` takes `axis`, `at`, `end` and optional `opacity`. A `text` takes `x`, `y`, `label` and optional `dx`, `dy`. A `bracket` also takes `x2` and `y2`. Each mark accepts `color`. |
+| `panels_spec(panels, layout="row", columns=2, width=320)` | Each panel has `spec`, `title` and optional width `ratio`. The layout can be `row`, `column` or `grid`. Set `title`, `subtitle` and `caption` on the figure. Use the same preset across panels. |
+
+Run `molplot serve examples/figures/locality.py` from the repository root.
+Use `python examples/figures/locality.py --spec` to print the portable spec. The example
+uses the full values once per pair and frame, since they repeat at every cutoff.
+Install Noto Sans CJK SC or Droid Sans Fallback for Chinese labels.
+
 ## Render
 
 `render(spec, preset=..., mode=..., ax=...)` → `(figure, axes)`.

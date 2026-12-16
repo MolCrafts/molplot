@@ -5,7 +5,14 @@ export interface SeriesPoint {
   y: number;
 }
 
-export interface LineSeriesConfig {
+/** Absolute endpoints or symmetric magnitudes, aligned with the observations. */
+export type Bounds = number[] | { lower: number[]; upper: number[] };
+export interface Uncertainty {
+  band?: { sd: number[] } | { lower: number[]; upper: number[] };
+  xerr?: Bounds;
+  yerr?: Bounds;
+}
+export interface LineSeriesConfig extends Uncertainty {
   id: string;
   label?: string;
   color?: string;
@@ -91,7 +98,7 @@ export interface ScatterMarkerConfig {
   showscale?: boolean;
 }
 
-export interface ScatterChartConfig {
+export interface ScatterChartConfig extends Omit<Uncertainty, "band"> {
   points: ScatterPoint[];
   xAxis: AxisConfig;
   yAxis: AxisConfig;

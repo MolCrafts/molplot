@@ -36,7 +36,16 @@ from .overlap import Overlap, overlaps
 from .palette import color, cycle, default_color, diverging, palette, sequential
 from .preset import DEFAULT_PRESET, PRESET_NAMES, get_preset, rc_params, resolve
 from .render import render
-from .specs import VL_SCHEMA, bar_spec, gantt_spec, line_spec, scatter_spec
+from .specs import (
+    interval_spec,
+    annotate_spec,
+    panels_spec,
+    VL_SCHEMA,
+    bar_spec,
+    gantt_spec,
+    line_spec,
+    scatter_spec,
+)
 from .style import available, register, science_base, style, use
 from .vega_config import vega_config
 
@@ -67,6 +76,9 @@ __all__ = [
     "sequential",
     "diverging",
     # intermediate language (Vega-Lite spec builders)
+    "interval_spec",
+    "annotate_spec",
+    "panels_spec",
     "line_spec",
     "scatter_spec",
     "bar_spec",

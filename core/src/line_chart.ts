@@ -1,5 +1,5 @@
 import { VegaChart } from "./chart_base";
-import { lineSpec, type VegaLiteSpec } from "./specs";
+import { lineRows, lineSpec, uncertainty, type VegaLiteSpec } from "./specs";
 import type { ChartTheme } from "./theme";
 import type {
   LineChartClickEvent,
@@ -20,7 +20,7 @@ type ClickListener = (e: LineChartClickEvent) => void;
 export class LineChart extends VegaChart {
   private config: LineChartConfig;
   private readonly seriesIds: string[];
-  private readonly buffers: Map<string, { x: number[]; y: number[] }>;
+  private readonly buffers: Map<string, Record<string, unknown>[]>;
   private readonly seriesConfigs: Map<string, LineSeriesConfig>;
   private readonly clickListeners = new Set<ClickListener>();
   private windowSize: number | null;
@@ -33,11 +33,9 @@ export class LineChart extends VegaChart {
     this.seriesConfigs = new Map();
     this.windowSize = config.windowSize ?? null;
     for (const s of config.series) {
-      const pts = s.initialPoints ?? [];
-      this.buffers.set(s.id, {
-        x: pts.map((p) => p.x),
-        y: pts.map((p) => p.y),
-      });
+      const rows = lineRows(s);
+      uncertainty(rows, s);
+      this.buffers.set(s.id, rows);
       this.seriesConfigs.set(s.id, s);
     }
   }
@@ -45,7 +43,11 @@ export class LineChart extends VegaChart {
   async setSeries(id: string, points: SeriesPoint[]): Promise<void> {
     if (!this.buffers.has(id))
       throw new Error(`LineChart: unknown series ${id}`);
-    const buf = { x: points.map((p) => p.x), y: points.map((p) => p.y) };
+    const buf = lineRows({
+      id,
+      label: this.seriesConfigs.get(id)?.label,
+      initialPoints: points,
+    });
     this.trim(buf);
     this.buffers.set(id, buf);
     await this.setData("table", this.rows());
@@ -61,23 +63,19 @@ export class LineChart extends VegaChart {
     if (!buf) throw new Error(`LineChart: unknown series ${id}`);
     const series = this.seriesConfigs.get(id);
     const key = series?.label ?? id;
-    const start = buf.x.length;
-    for (const p of points) {
-      buf.x.push(p.x);
-      buf.y.push(p.y);
-    }
-    if (this.windowSize !== null && buf.x.length > this.windowSize) {
+    const rows = points.map((p, offset) => ({
+      s: id,
+      key,
+      i: buf.length + offset,
+      x: p.x,
+      y: p.y,
+    }));
+    for (const row of rows) buf.push(row);
+    if (this.windowSize !== null && buf.length > this.windowSize) {
       this.trim(buf);
       await this.setData("table", this.rows());
       return;
     }
-    const rows = points.map((p, offset) => ({
-      s: id,
-      key,
-      i: start + offset,
-      x: p.x,
-      y: p.y,
-    }));
     if (!(await this.insertData("table", rows))) {
       await this.setData("table", this.rows());
     }
@@ -88,8 +86,7 @@ export class LineChart extends VegaChart {
     for (const seriesId of ids) {
       const buf = this.buffers.get(seriesId);
       if (buf) {
-        buf.x.length = 0;
-        buf.y.length = 0;
+        buf.length = 0;
       }
     }
     await this.setData("table", this.rows());
@@ -123,23 +120,16 @@ export class LineChart extends VegaChart {
     };
   }
 
-  private trim(buf: { x: number[]; y: number[] }): void {
-    if (this.windowSize === null || buf.x.length <= this.windowSize) return;
-    const drop = buf.x.length - this.windowSize;
-    buf.x.splice(0, drop);
-    buf.y.splice(0, drop);
+  private trim(buf: Record<string, unknown>[]): void {
+    if (this.windowSize === null || buf.length <= this.windowSize) return;
+    buf.splice(0, buf.length - this.windowSize);
+    buf.forEach((row, i) => {
+      row.i = i;
+    });
   }
 
   private rows(): Record<string, unknown>[] {
-    const out: Record<string, unknown>[] = [];
-    for (const s of this.config.series) {
-      const key = s.label ?? s.id;
-      const buf = this.buffers.get(s.id) ?? { x: [], y: [] };
-      for (let i = 0; i < buf.x.length; i++) {
-        out.push({ s: s.id, key, i, x: buf.x[i], y: buf.y[i] });
-      }
-    }
-    return out;
+    return this.seriesIds.flatMap((id) => this.buffers.get(id) ?? []);
   }
 
   protected datasets(): Record<string, unknown[]> {

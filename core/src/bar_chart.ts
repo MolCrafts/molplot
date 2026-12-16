@@ -1,5 +1,5 @@
 import { VegaChart } from "./chart_base";
-import { barSpec, type VegaLiteSpec } from "./specs";
+import { barData, barSpec, type VegaLiteSpec } from "./specs";
 import type { ChartTheme } from "./theme";
 import type { AxisConfig, LegendConfig, ThemeMode } from "./types";
 
@@ -91,61 +91,8 @@ export class BarChart extends VegaChart {
     };
   }
 
-  private barRows(): Record<string, unknown>[] {
-    const out: Record<string, unknown>[] = [];
-    for (const s of this.config.series) {
-      if ((s.type ?? "bar") !== "bar") continue;
-      const key = s.label ?? s.id;
-      s.points.forEach((p, i) => {
-        out.push({
-          s: s.id,
-          key,
-          i,
-          cat: p.x,
-          val: p.y,
-          text: p.text,
-          customdata: p.customdata,
-        });
-      });
-    }
-    return out;
-  }
-
-  private lineRows(): Record<string, unknown>[] {
-    const lineSeries = this.config.series.filter((s) => s.type === "line");
-    if (lineSeries.length === 0) return [];
-    const stack = (this.config.mode ?? "group") === "stack";
-    const cumulative: number[] = [];
-    if (stack) {
-      for (const s of this.config.series) {
-        if ((s.type ?? "bar") !== "bar") continue;
-        s.points.forEach((p, i) => {
-          cumulative[i] = (cumulative[i] ?? 0) + (p.y ?? 0);
-        });
-      }
-    }
-    const out: Record<string, unknown>[] = [];
-    for (const s of lineSeries) {
-      const key = s.label ?? s.id;
-      s.points.forEach((p, i) => {
-        out.push({
-          s: s.id,
-          key,
-          i,
-          cat: p.x,
-          val: stack ? (cumulative[i] ?? 0) : p.y,
-          customdata: p.customdata,
-        });
-      });
-    }
-    return out;
-  }
-
   protected datasets(): Record<string, unknown[]> {
-    const data: Record<string, unknown[]> = { table: this.barRows() };
-    const line = this.lineRows();
-    if (line.length > 0) data.line = line;
-    return data;
+    return barData(this.config);
   }
 
   protected buildSpec(

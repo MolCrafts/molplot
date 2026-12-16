@@ -29,7 +29,12 @@ def _merged_encoding(units: list[Unit]) -> dict:
     merged: dict = {}
     for unit in units:
         for name, channel in unit.encoding.items():
-            merged.setdefault(name, channel)
+            if (
+                name not in merged
+                or channel.axis_title
+                or (channel.scale and not merged[name].scale)
+            ):
+                merged[name] = channel
     return merged
 
 
@@ -38,10 +43,21 @@ def _apply_legend(ax: Any, units: list[Unit], labelled: bool) -> None:
     labelled artists exist. Quantitative colour uses a colourbar, added when the
     point mark is drawn, so it is skipped here."""
     color = next(
-        (u.encoding["color"] for u in units if u.encoding.get("color") and u.encoding["color"].wants_legend),
+        (
+            u.encoding["color"]
+            for u in units
+            if u.encoding.get("color") and u.encoding["color"].wants_legend
+        ),
         None,
     )
     if color is None or color.type == "quantitative":
         return
     if labelled:
-        ax.legend()
+        if color.legend.get("orient") == "bottom":
+            ax.legend(
+                loc="upper center",
+                bbox_to_anchor=(0.5, -0.19),
+                ncols=len(color.scale.domain),
+            )
+        else:
+            ax.legend()

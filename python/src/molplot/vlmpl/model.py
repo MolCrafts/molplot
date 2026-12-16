@@ -109,6 +109,8 @@ def _rows_of(node: dict, inherited: tuple) -> tuple:
     data = node.get("data")
     if isinstance(data, dict) and isinstance(data.get("values"), list):
         return tuple(data["values"])
+    if isinstance(data, dict) and "name" in data:
+        return ()
     return inherited
 
 

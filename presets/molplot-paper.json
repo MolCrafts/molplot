@@ -5,9 +5,9 @@
   "description": "Publication variant layered on scienceplots' 'science' + 'nature' bases — the same standard seven-colour cycle as the default, thin 1.0 pt lines and serif type, but a tighter single-column figure and higher DPI. Web and paper figures stay colour-consistent.",
   "sciencePlotsBase": ["science", "nature", "no-latex"],
   "typography": {
-    "family": "Times New Roman, Times, Nimbus Roman, serif",
+    "family": "Times New Roman, Times, Nimbus Roman, STIXGeneral, Noto Sans CJK SC, Droid Sans Fallback, serif",
     "familyMono": "ui-monospace, SFMono-Regular, Menlo, Consolas, monospace",
-    "familySerif": "Times New Roman, Times, Nimbus Roman, serif",
+    "familySerif": "Times New Roman, Times, Nimbus Roman, STIXGeneral, Noto Sans CJK SC, Droid Sans Fallback, serif",
     "size": {
       "base": 9,
       "title": 10,

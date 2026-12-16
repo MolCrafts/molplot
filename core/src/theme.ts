@@ -80,9 +80,7 @@ export function readHostStyle(el: HTMLElement | null | undefined): HostStyle {
  * so τ, Å², subscripts match paper figures. Body prose may stay Inter; chart
  * labels stay scientific serif.
  */
-export const CHART_SERIF_STACK =
-  "Times New Roman, Times, STIX Two Text, STIXGeneral, " +
-  "Latin Modern Roman, 'Cambria Math', serif";
+export const CHART_SERIF_STACK = getPreset().typography.familySerif;
 
 /**
  * Resolve a theme mode (and optional named preset) to a concrete ChartTheme.
@@ -103,7 +101,7 @@ export function resolveTheme(
   const m = dark ? preset.modes.dark : preset.modes.light;
   const hostStyle = readHostStyle(host ?? null);
   // Scientific axis type: Times + math fonts (not the page sans).
-  const family = CHART_SERIF_STACK;
+  const family = preset.typography.family;
   return {
     background: "transparent",
     font: {

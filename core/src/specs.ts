@@ -1,8 +1,14 @@
 import type { BarChartConfig, BarSeriesConfig } from "./bar_chart";
 import { unknownStatusMark } from "./figure_paint";
 import type { GanttChartConfig } from "./gantt_chart";
-import { type ChartTheme, fontScaleForHost, vegaConfig } from "./theme";
-import type { AxisConfig, LineChartConfig, ScatterChartConfig } from "./types";
+import { type ChartTheme, vegaConfig } from "./theme";
+import type {
+  AxisConfig,
+  Bounds,
+  LineChartConfig,
+  ScatterChartConfig,
+  Uncertainty,
+} from "./types";
 
 /**
  * A Vega-Lite top-level spec. Loosely typed on purpose — the object *is* the
@@ -50,13 +56,15 @@ export interface ZoomParam {
 
 /**
  * The zoom params a builder attached, wherever it legally placed them: top
- * level for a unit spec, `layer[0]` for a layered one. Empty for a spec that
+ * level for a unit spec, on one layer for a layered one. Empty for a spec that
  * never went through a builder (`RawChart`).
  */
 export function zoomParamsOf(spec: VegaLiteSpec): ZoomParam[] {
   const layers = spec.layer as { params?: unknown[] }[] | undefined;
   const params =
-    (spec.params as unknown[] | undefined) ?? layers?.[0]?.params ?? [];
+    (spec.params as unknown[] | undefined) ??
+    layers?.find((l) => l.params)?.params ??
+    [];
   // Other params (a legend selection) share the list; only scale bindings zoom.
   return params.filter(
     (param): param is ZoomParam =>
@@ -137,18 +145,6 @@ function size(spec: SpecSize | undefined): {
   height: number | "container";
 } {
   return { width: spec?.width ?? "container", height: spec?.height ?? 300 };
-}
-
-/** Preset config with type scaled to the host width when known. */
-function themedConfig(
-  theme: ChartTheme,
-  width: number | "container",
-): Record<string, unknown> {
-  const scale =
-    typeof width === "number"
-      ? fontScaleForHost(width, theme.hostFontPx ?? 13)
-      : 1;
-  return vegaConfig(theme, scale);
 }
 
 /** LINE — one path per series, per-series width/opacity via nominal scales. */
@@ -233,15 +229,25 @@ export function lineSpec(
     };
   }
 
+  const extras: Record<string, Row> = {};
+  const rows = config.series.flatMap((s) => {
+    const values = lineRows(s);
+    Object.assign(extras, uncertainty(values, s, colorEnc));
+    return values;
+  });
+  const extraLayers = Object.keys(extras)
+    .sort()
+    .map((k) => extras[k]);
   return clean({
     $schema: VL_SCHEMA,
-    config: themedConfig(theme, width),
+    config: vegaConfig(theme),
     width,
     height,
     autosize: { type: "fit", contains: "padding" },
-    data: { name: "table" },
+    data: rows.length ? { name: "table", values: rows } : { name: "table" },
     encoding: xy,
     layer: [
+      ...extraLayers,
       {
         // Params belong to exactly one unit layer. At the top level of a
         // layered spec Vega-Lite copies them into every layer and Vega then
@@ -274,6 +280,25 @@ export function lineSpec(
       },
     ],
   });
+}
+
+export function scatterRows(
+  config: ScatterChartConfig,
+  color?: Row,
+  solid?: string,
+) {
+  const colors = config.marker?.color;
+  const values = config.points.map(({ x, y, customdata }, i) =>
+    clean({
+      i,
+      x,
+      y,
+      customdata,
+      c: Array.isArray(colors) ? colors[i] : undefined,
+    }),
+  );
+  const extra = Object.values(uncertainty(values, config, color, solid));
+  return { values, extra };
 }
 
 /** SCATTER — points + optional highlight ring + optional colour channel. */
@@ -350,14 +375,86 @@ export function scatterSpec(
     },
   ];
 
+  const mark = layers[0].mark as Row;
+  const { values, extra } = scatterRows(config, colorEnc, mark.color as string);
+  if (values.length) layers[0].data = { name: "table", values };
+  if (extra.length) {
+    const encoding = layers[0].encoding as Row;
+    return {
+      $schema: VL_SCHEMA,
+      config: vegaConfig(theme),
+      width,
+      height,
+      autosize: { type: "fit", contains: "padding" },
+      data: { name: "table", values },
+      encoding,
+      layer: [...extra, { params: layers[0].params, mark }, layers[1]],
+    };
+  }
   return clean({
     $schema: VL_SCHEMA,
-    config: themedConfig(theme, width),
+    config: vegaConfig(theme),
     width,
     height,
     autosize: { type: "fit", contains: "padding" },
     layer: layers,
   });
+}
+
+function barRows(config: BarChartConfig): Record<string, unknown>[] {
+  const out: Record<string, unknown>[] = [];
+  for (const s of config.series) {
+    if ((s.type ?? "bar") !== "bar") continue;
+    const key = s.label ?? s.id;
+    s.points.forEach((p, i) => {
+      out.push({
+        s: s.id,
+        key,
+        i,
+        cat: p.x,
+        val: p.y,
+        text: p.text,
+        customdata: p.customdata,
+      });
+    });
+  }
+  return out;
+}
+
+function barLineRows(config: BarChartConfig): Record<string, unknown>[] {
+  const lineSeries = config.series.filter((s) => s.type === "line");
+  if (lineSeries.length === 0) return [];
+  const stack = (config.mode ?? "group") === "stack";
+  const cumulative: number[] = [];
+  if (stack) {
+    for (const s of config.series) {
+      if ((s.type ?? "bar") !== "bar") continue;
+      s.points.forEach((p, i) => {
+        cumulative[i] = (cumulative[i] ?? 0) + (p.y ?? 0);
+      });
+    }
+  }
+  const out: Record<string, unknown>[] = [];
+  for (const s of lineSeries) {
+    const key = s.label ?? s.id;
+    s.points.forEach((p, i) => {
+      out.push({
+        s: s.id,
+        key,
+        i,
+        cat: p.x,
+        val: stack ? (cumulative[i] ?? 0) : p.y,
+        customdata: p.customdata,
+      });
+    });
+  }
+  return out;
+}
+
+export function barData(config: BarChartConfig): Record<string, unknown[]> {
+  const table = barRows(config),
+    line = barLineRows(config);
+  return line.length ? { table, line } : { table };
 }
 
 /** BAR — stack / group / overlay, vertical or horizontal, line-over-bars. */
@@ -419,12 +516,13 @@ export function barSpec(
     ],
   });
 
+  const data = barData(config);
   const layers: Record<string, unknown>[] = [
     {
       // Only the value axis is continuous; the category axis is a band scale
       // and cannot take a scale binding.
       params: interactionParams([valChannel]),
-      data: { name: "table" },
+      data: { name: "table", values: data.table },
       mark: { type: "bar", clip: true },
       encoding: barEncoding,
     },
@@ -434,7 +532,7 @@ export function barSpec(
   const hasLine = config.series.some((s) => s.type === "line");
   if (hasLine) {
     layers.push({
-      data: { name: "line" },
+      data: { name: "line", values: data.line },
       mark: { type: "line", point: true, strokeWidth: 2, clip: true },
       encoding: {
         [catChannel]: { field: "cat", type: "nominal" },
@@ -447,12 +545,30 @@ export function barSpec(
 
   return clean({
     $schema: VL_SCHEMA,
-    config: themedConfig(theme, width),
+    config: vegaConfig(theme),
     width,
     height,
     autosize: { type: "fit", contains: "padding" },
     layer: layers,
   });
+}
+
+const toIso = (value: Date | string | number): string => {
+  if (value instanceof Date) return value.toISOString();
+  if (typeof value === "number") return new Date(value).toISOString();
+  return value;
+};
+
+export function ganttRows(config: GanttChartConfig): Record<string, unknown>[] {
+  return config.tasks.map((t) => ({
+    id: t.id,
+    label: t.label,
+    start: toIso(t.start),
+    end: toIso(t.end),
+    group: t.statusGroup,
+    groupLabel: config.statusLabels?.[t.statusGroup] ?? t.statusGroup,
+    customdata: t.customdata ?? null,
+  }));
 }
 
 /** GANTT — one time-spanning bar per task, coloured by status group. */
@@ -481,11 +597,11 @@ export function ganttSpec(
 
   return clean({
     $schema: VL_SCHEMA,
-    config: themedConfig(theme, width),
+    config: vegaConfig(theme),
     width,
     height,
     autosize: { type: "fit", contains: "padding" },
-    data: { name: "table" },
+    data: { name: "table", values: ganttRows(config) },
     // A unit spec, so the params sit at the top level. Only the temporal axis
     // is continuous; the task-label axis is a band scale.
     params: interactionParams(["x"]),
@@ -528,4 +644,366 @@ export function ganttSpec(
       ],
     },
   });
+}
+
+export function lineRows(series: LineChartConfig["series"][number]) {
+  return (series.initialPoints ?? []).map(({ x, y }, i) => ({
+    s: series.id,
+    key: series.label ?? series.id,
+    i,
+    x,
+    y,
+  }));
+}
+
+type Row = Record<string, unknown>;
+type Axis = "x" | "y";
+function bounds(values: number[], error: Bounds) {
+  if (
+    Array.isArray(error) &&
+    (values.length !== error.length || error.some((e) => e < 0))
+  )
+    throw new Error("Expected one nonnegative error per value");
+  const { lower, upper } = Array.isArray(error)
+    ? {
+        lower: values.map((v, i) => v - error[i]),
+        upper: values.map((v, i) => v + error[i]),
+      }
+    : error;
+  if (
+    lower.length !== values.length ||
+    upper.length !== values.length ||
+    lower.some((v, i) => v > upper[i])
+  )
+    throw new Error("Expected ordered bounds for each value");
+  return { lower, upper };
+}
+
+/** Add columns to freshly built rows and produce one layer per interval kind. */
+export function uncertainty(
+  rows: Row[],
+  series: Uncertainty,
+  color?: Row,
+  solid?: string,
+) {
+  const layers: Record<string, Row> = {};
+  if (!rows.length) return layers;
+  for (const kind of ["band", "xerr", "yerr"] as const) {
+    const error = series[kind];
+    if (!error) continue;
+    const band = kind === "band",
+      axis = kind === "xerr" ? "x" : "y";
+    const { lower, upper } = bounds(
+      rows.map((r) => Number(r[axis])),
+      "sd" in error ? error.sd : error,
+    );
+    const low = `${kind}Low`,
+      high = `${kind}High`;
+    rows.forEach((r, i) => {
+      r[low] = lower[i];
+      r[high] = upper[i];
+    });
+    layers[low] = {
+      transform: [{ filter: { field: low, valid: true } }],
+      mark: clean({
+        type: band ? "area" : "rule",
+        clip: true,
+        opacity: band ? 0.2 : undefined,
+        color: solid,
+      }),
+      encoding: clean({
+        [axis]: { field: low, type: "quantitative", stack: null },
+        [`${axis}2`]: { field: high },
+        color,
+        detail: band ? { field: "s", type: "nominal" } : undefined,
+      }),
+    };
+  }
+  return layers;
+}
+export interface IntervalConfig {
+  categories: string[];
+  series: {
+    id: string;
+    label?: string;
+    color?: string;
+    values: number[];
+    xerr?: Bounds;
+  }[];
+  labels?: boolean;
+  xAxis?: AxisConfig;
+  yAxis?: AxisConfig;
+}
+/** Horizontal intervals, dodged by series. Labels sit outside the interval, away from zero. */
+export function intervalSpec(
+  config: IntervalConfig,
+  theme: ChartTheme,
+  spec?: SpecSize,
+): VegaLiteSpec {
+  const { categories, series, labels } = config;
+  const { width, height } = size(spec);
+  const keys = series.map((s) => s.label ?? s.id);
+  const colors = series.map(
+    (s, i) => s.color ?? theme.palette[i % theme.palette.length],
+  );
+  const rows = series.flatMap((s, i) => {
+    if (s.values.length !== categories.length)
+      throw new Error("Expected one value per category");
+    const { lower, upper } = bounds(s.values, s.xerr ?? s.values.map(() => 0));
+    return categories.map((cat, j) => ({
+      cat,
+      key: keys[i],
+      val: s.values[j],
+      low: lower[j],
+      high: upper[j],
+      left: upper[j] < 0,
+    }));
+  });
+  const x = {
+    type: "quantitative",
+    axis: axisDef(config.xAxis),
+    scale: scaleDef(config.xAxis),
+  };
+  const encoding = {
+    y: {
+      field: "cat",
+      type: "nominal",
+      sort: categories,
+      axis: axisDef(config.yAxis),
+      scale: { paddingInner: 0.3, domain: categories },
+    },
+    yOffset: { field: "key", type: "nominal", sort: keys },
+    color: {
+      field: "key",
+      type: "nominal",
+      scale: { domain: keys, range: colors },
+      legend: keys.length > 1 ? { title: null, orient: "bottom" } : null,
+    },
+  };
+  const layer: Row[] = [
+    {
+      mark: { type: "rule" },
+      encoding: { x: { ...x, field: "low" }, x2: { field: "high" } },
+    },
+    {
+      mark: {
+        type: "point",
+        filled: true,
+        size: theme.geometry.markerSize ** 2,
+      },
+      encoding: { x: { ...x, field: "val" } },
+    },
+  ];
+  if (labels)
+    for (const left of [false, true])
+      layer.push({
+        transform: [{ filter: { field: "left", equal: left } }],
+        mark: {
+          type: "text",
+          align: left ? "right" : "left",
+          dx: left ? -7 : 7,
+        },
+        encoding: {
+          x: { ...x, field: left ? "low" : "high" },
+          text: { field: "val", type: "quantitative", format: ".2f" },
+        },
+      });
+  return {
+    $schema: VL_SCHEMA,
+    config: vegaConfig(theme),
+    width,
+    height,
+    autosize: { type: "fit", contains: "padding" },
+    data: { values: rows },
+    encoding,
+    layer,
+  };
+}
+
+type Position = number | string;
+export type Annotation = { color?: string; label?: string } & (
+  | { type: "span"; axis: Axis; at: Position; end: Position; opacity?: number }
+  | { type: "rule"; axis: Axis; at: Position; dash?: number[]; width?: number }
+  | {
+      type: "text";
+      x: Position;
+      y: Position;
+      label: string;
+      dx?: number;
+      dy?: number;
+    }
+  | {
+      type: "bracket";
+      x: number;
+      y: number;
+      x2: number;
+      y2: number;
+      label: string;
+    }
+);
+/** Attach data-space references, background spans, text or two-ended brackets. */
+export function annotateSpec(
+  spec: VegaLiteSpec,
+  marks: Annotation[],
+): VegaLiteSpec {
+  const { encoding, layer, mark, params, transform, ...result } = spec;
+  const layers: Row[] = (
+    (layer as Row[]) ?? [clean({ mark, params, transform })]
+  ).map((l) => ({
+    ...l,
+    encoding: { ...(encoding as Row), ...(l.encoding as Row) },
+  }));
+  const axis = (k: string) =>
+    layers.map((l) => (l.encoding as Record<string, Row>)[k]).find(Boolean);
+  for (const m of marks) {
+    const color = m.color ?? (spec.config as { axis: Row }).axis.labelColor;
+    function add(type: string, row: Row, props: Row) {
+      const enc: Row = Object.fromEntries(
+        Object.keys(row).map((k) => [
+          k,
+          k.endsWith("2")
+            ? { field: k }
+            : clean({
+                field: k,
+                type: axis(k)?.type ?? "quantitative",
+                sort: axis(k)?.sort,
+              }),
+        ]),
+      );
+      if (type === "text") {
+        row.label = m.label;
+        enc.text = { field: "label", type: "nominal" };
+      }
+      const unit = {
+        data: { values: [row] },
+        mark: { type, color, ...props },
+        encoding: enc,
+      };
+      if (type === "rect") layers.unshift(unit);
+      else layers.push(unit);
+    }
+    if (m.type === "span")
+      add(
+        "rect",
+        m.at === m.end
+          ? { [m.axis]: m.at }
+          : { [m.axis]: m.at, [`${m.axis}2`]: m.end },
+        { opacity: m.opacity ?? 0.1 },
+      );
+    else if (m.type === "rule") {
+      add(
+        "rule",
+        { [m.axis]: m.at },
+        { strokeDash: m.dash ?? [5, 3], strokeWidth: m.width ?? 1 },
+      );
+      if (m.label)
+        add(
+          "text",
+          { [m.axis]: m.at },
+          {
+            align: m.axis === "y" ? "right" : "left",
+            dx: m.axis === "y" ? -5 : 5,
+            dy: -12,
+          },
+        );
+    } else if (m.type === "text")
+      add("text", { x: m.x, y: m.y }, { dx: m.dx ?? 0, dy: m.dy ?? 0 });
+    else {
+      const { x, y, x2, y2 } = m;
+      add("rule", { x, y, x2, y2 }, { strokeWidth: 1 });
+      for (const [u, v] of [
+        [x, y],
+        [x2, y2],
+      ])
+        add(
+          "tick",
+          { x: u, y: v },
+          {
+            orient: x === x2 ? "horizontal" : "vertical",
+            size: 10,
+            opacity: 1,
+          },
+        );
+      add(
+        "text",
+        { x: (x + x2) / 2, y: (y + y2) / 2 },
+        { align: "left", dx: 7, dy: x === x2 ? 0 : -9 },
+      );
+    }
+  }
+  return { ...result, layer: layers };
+}
+
+export interface Panel {
+  spec: VegaLiteSpec;
+  title: string;
+  ratio?: number;
+}
+/** Lettered row, column or grid. Width is the pixel width of a ratio-one panel. */
+export function panelsSpec(
+  panels: Panel[],
+  {
+    layout = "row",
+    columns = 2,
+    title = "",
+    subtitle = "",
+    caption = "",
+    width = 320,
+  }: {
+    layout?: "row" | "column" | "grid";
+    columns?: number;
+    title?: string;
+    subtitle?: string;
+    caption?: string;
+    width?: number;
+  } = {},
+): VegaLiteSpec {
+  const key = { row: "hconcat", column: "vconcat", grid: "concat" }[layout];
+  if (!panels.length || width <= 0 || panels.some((p) => (p.ratio ?? 1) <= 0))
+    throw new Error("Expected panels with positive widths");
+  if (layout === "grid" && (!Number.isInteger(columns) || columns < 1))
+    throw new Error("Expected a positive column count");
+  const children = panels.map((p, i) => {
+    const { config, $schema, autosize, params, ...child } = p.spec;
+    if (Array.isArray(child.layer))
+      child.layer = child.layer.map(({ params, ...l }: Row) => {
+        const source = l.data as Row | undefined;
+        if (source?.values) l.data = { values: source.values };
+        else if (source?.name === "highlight") l.data = { values: [] };
+        return l;
+      });
+    if ((child.data as Row)?.values)
+      child.data = { values: (child.data as Row).values };
+    return {
+      ...child,
+      width: width * (p.ratio ?? 1),
+      title: {
+        text: `${String.fromCharCode(97 + i)}   ${p.title}`,
+        anchor: "start",
+      },
+    };
+  });
+  let body: Row = {
+    [key]: children,
+    resolve: { scale: { color: "independent" } },
+  };
+  if (layout === "grid") body.columns = columns;
+  if (caption)
+    body = {
+      vconcat: [
+        body,
+        {
+          width,
+          height: 14,
+          data: { values: [{}] },
+          mark: { type: "text", align: "left", x: 0, text: caption },
+        },
+      ],
+    };
+  return {
+    $schema: VL_SCHEMA,
+    config: panels[0].spec.config,
+    title: { text: title, subtitle, anchor: "start" },
+    ...body,
+  };
 }

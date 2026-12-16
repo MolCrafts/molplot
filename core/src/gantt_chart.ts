@@ -1,5 +1,5 @@
 import { VegaChart } from "./chart_base";
-import { ganttSpec, type VegaLiteSpec } from "./specs";
+import { ganttRows, ganttSpec, type VegaLiteSpec } from "./specs";
 import type { ChartTheme } from "./theme";
 import type { AxisConfig, ThemeMode } from "./types";
 
@@ -49,12 +49,6 @@ export interface GanttClickEvent {
 
 type ClickListener = (e: GanttClickEvent) => void;
 
-const toIso = (value: Date | string | number): string => {
-  if (value instanceof Date) return value.toISOString();
-  if (typeof value === "number") return new Date(value).toISOString();
-  return value;
-};
-
 /**
  * Gantt chart drawn as one time-spanning bar per task (Vega-Lite bar with
  * `x`/`x2`), coloured by status group. Cleaner than the former plotly
@@ -83,20 +77,8 @@ export class GanttChart extends VegaChart {
     };
   }
 
-  private rows(): Record<string, unknown>[] {
-    return this.config.tasks.map((t) => ({
-      id: t.id,
-      label: t.label,
-      start: toIso(t.start),
-      end: toIso(t.end),
-      group: t.statusGroup,
-      groupLabel: this.config.statusLabels?.[t.statusGroup] ?? t.statusGroup,
-      customdata: t.customdata,
-    }));
-  }
-
   protected datasets(): Record<string, unknown[]> {
-    return { table: this.rows() };
+    return { table: ganttRows(this.config) };
   }
 
   protected buildSpec(

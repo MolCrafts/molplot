@@ -28,6 +28,8 @@ def _apply_filter(rows: list[dict], f: dict) -> list[dict]:
     field = f.get("field")
     if field is None:
         return rows
+    if f.get("valid"):
+        return [r for r in rows if r.get(field) is not None]
     if "oneOf" in f:
         allowed = set(f["oneOf"])
         return [r for r in rows if r.get(field) in allowed]

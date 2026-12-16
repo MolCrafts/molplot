@@ -5,9 +5,9 @@
   "description": "MolCrafts unified scientific charting preset, faithful to scienceplots' 'science' base — its standard seven-colour cycle, thin 1.0 pt lines, serif type, and black-on-white axes — so a browser chart and a matplotlib figure share the same scienceplots look.",
   "sciencePlotsBase": ["science", "no-latex"],
   "typography": {
-    "family": "Times New Roman, Times, Nimbus Roman, serif",
+    "family": "Times New Roman, Times, Nimbus Roman, STIXGeneral, Noto Sans CJK SC, Droid Sans Fallback, serif",
     "familyMono": "ui-monospace, SFMono-Regular, Menlo, Consolas, monospace",
-    "familySerif": "Times New Roman, Times, Nimbus Roman, serif",
+    "familySerif": "Times New Roman, Times, Nimbus Roman, STIXGeneral, Noto Sans CJK SC, Droid Sans Fallback, serif",
     "size": {
       "base": 10,
       "title": 12,

@@ -10,7 +10,7 @@ axes.facecolor: 111113
 savefig.facecolor: 111113
 
 font.family: serif
-font.serif: Times New Roman, Times, Nimbus Roman, serif
+font.serif: Times New Roman, Times, Nimbus Roman, STIXGeneral, Noto Sans CJK SC, Droid Sans Fallback, serif
 font.size: 10
 axes.titlesize: 12
 axes.labelsize: 10

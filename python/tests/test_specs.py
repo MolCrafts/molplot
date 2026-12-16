@@ -20,24 +20,28 @@ def test_line_spec_shape_and_config():
 
 
 def test_scatter_spec_numeric_colour_uses_scheme():
-    spec = molplot.scatter_spec([0, 1], [0, 1], color=[1.0, 2.0], colorscale="magma", show_scale=True)
-    color = spec["encoding"]["color"]
+    spec = molplot.scatter_spec(
+        [0, 1], [0, 1], color=[1.0, 2.0], colorscale="magma", show_scale=True
+    )
+    color = spec["layer"][0]["encoding"]["color"]
     assert color["type"] == "quantitative"
     assert color["scale"]["scheme"] == "magma"
 
 
 def test_bar_spec_group_offset_and_stack():
-    grouped = molplot.bar_spec(["a", "b"], [{"id": "s", "values": [1, 2]}], mode_="group")
-    assert grouped["encoding"]["xOffset"] == {"field": "key"}
-    assert grouped["encoding"]["y"]["stack"] is None
+    grouped = molplot.bar_spec(
+        ["a", "b"], [{"id": "s", "values": [1, 2]}], mode_="group"
+    )
+    assert grouped["layer"][0]["encoding"]["xOffset"] == {"field": "key"}
+    assert grouped["layer"][0]["encoding"]["y"]["stack"] is None
     stacked = molplot.bar_spec(["a"], [{"id": "s", "values": [1]}], mode_="stack")
-    assert stacked["encoding"]["y"]["stack"] is True
+    assert stacked["layer"][0]["encoding"]["y"]["stack"] is True
 
 
 def test_bar_spec_horizontal_flips_channels():
     spec = molplot.bar_spec(["a"], [{"id": "s", "values": [1]}], orientation="h")
-    assert spec["encoding"]["y"]["field"] == "cat"
-    assert spec["encoding"]["x"]["field"] == "val"
+    assert spec["layer"][0]["encoding"]["y"]["field"] == "cat"
+    assert spec["layer"][0]["encoding"]["x"]["field"] == "val"
 
 
 def test_gantt_spec_spans_and_status_colours():
@@ -62,7 +66,11 @@ from molplot.specs import ZOOM_EVENT_FLAG, ZOOM_PARAM, zoom_params_of
 def _marks_of(spec):
     """Every mark in the spec tree, layered or unit. Mirrors `marksOf` in
     core/tests/specs.test.ts."""
-    return [layer["mark"] for layer in spec["layer"]] if "layer" in spec else [spec["mark"]]
+    return (
+        [layer["mark"] for layer in spec["layer"]]
+        if "layer" in spec
+        else [spec["mark"]]
+    )
 
 
 def _channels(spec):
@@ -74,7 +82,10 @@ def _all_specs():
         "line": molplot.line_spec([{"id": "a", "x": [0, 1], "y": [1, 2]}]),
         "scatter": molplot.scatter_spec([0, 1], [0, 1]),
         "bar": molplot.bar_spec(["a"], [{"id": "s", "values": [1]}]),
-        "gantt": molplot.gantt_spec([{"id": "t", "label": "L", "start": 0, "end": 1, "status": "ok"}], {"ok": "#22c55e"}),
+        "gantt": molplot.gantt_spec(
+            [{"id": "t", "label": "L", "start": 0, "end": 1, "status": "ok"}],
+            {"ok": "#22c55e"},
+        ),
     }
 
 
@@ -92,7 +103,10 @@ def test_every_chart_declares_one_scale_bound_param_per_zoomable_axis():
             # `view:` reaches the axes (they render pointer-events: none, outside
             # the plot group); the shift clause keeps the spec self-sufficient.
             flag = ZOOM_EVENT_FLAG[channel]
-            assert param["select"]["zoom"] == f"view:wheel![event.{flag} || event.shiftKey]"
+            assert (
+                param["select"]["zoom"]
+                == f"view:wheel![event.{flag} || event.shiftKey]"
+            )
 
 
 def test_only_continuous_channels_are_bound():
@@ -114,7 +128,12 @@ def test_marks_are_clipped_to_the_plot_rect():
 
 def test_bar_spec_keeps_the_category_order():
     spec = molplot.bar_spec(["before", "after"], [{"id": "e", "values": [2, 1]}])
-    assert spec["encoding"]["x"]["sort"] is None
-    assert [row["cat"] for row in spec["data"]["values"]] == ["before", "after"]
-    horizontal = molplot.bar_spec(["z", "a"], [{"id": "e", "values": [2, 1]}], orientation="h")
-    assert horizontal["encoding"]["y"]["sort"] is None
+    assert spec["layer"][0]["encoding"]["x"]["sort"] is None
+    assert [row["cat"] for row in spec["layer"][0]["data"]["values"]] == [
+        "before",
+        "after",
+    ]
+    horizontal = molplot.bar_spec(
+        ["z", "a"], [{"id": "e", "values": [2, 1]}], orientation="h"
+    )
+    assert horizontal["layer"][0]["encoding"]["y"]["sort"] is None

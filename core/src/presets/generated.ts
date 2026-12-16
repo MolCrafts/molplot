@@ -58,9 +58,9 @@ export const PRESETS = {
       "no-latex"
     ],
     "typography": {
-      "family": "Times New Roman, Times, Nimbus Roman, serif",
+      "family": "Times New Roman, Times, Nimbus Roman, STIXGeneral, Noto Sans CJK SC, Droid Sans Fallback, serif",
       "familyMono": "ui-monospace, SFMono-Regular, Menlo, Consolas, monospace",
-      "familySerif": "Times New Roman, Times, Nimbus Roman, serif",
+      "familySerif": "Times New Roman, Times, Nimbus Roman, STIXGeneral, Noto Sans CJK SC, Droid Sans Fallback, serif",
       "size": {
         "base": 10,
         "title": 12,
@@ -130,9 +130,9 @@ export const PRESETS = {
       "no-latex"
     ],
     "typography": {
-      "family": "Times New Roman, Times, Nimbus Roman, serif",
+      "family": "Times New Roman, Times, Nimbus Roman, STIXGeneral, Noto Sans CJK SC, Droid Sans Fallback, serif",
       "familyMono": "ui-monospace, SFMono-Regular, Menlo, Consolas, monospace",
-      "familySerif": "Times New Roman, Times, Nimbus Roman, serif",
+      "familySerif": "Times New Roman, Times, Nimbus Roman, STIXGeneral, Noto Sans CJK SC, Droid Sans Fallback, serif",
       "size": {
         "base": 9,
         "title": 10,

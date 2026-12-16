@@ -37,7 +37,9 @@ def _register_styles(paths: list[Path]) -> None:
     import matplotlib.style as mstyle
 
     for path in paths:
-        mstyle.library.setdefault(path.stem, {}).update(mpl.rc_params_from_file(path, use_default_template=False))
+        mstyle.library.setdefault(path.stem, {}).update(
+            mpl.rc_params_from_file(path, use_default_template=False)
+        )
     mstyle.available[:] = sorted(mstyle.library.keys())
 
 
@@ -55,7 +57,9 @@ def register_scienceplots() -> bool:
         spec = importlib.util.find_spec("scienceplots")
         locations = list(spec.submodule_search_locations or []) if spec else []
         if locations:
-            _register_styles(sorted((Path(locations[0]) / "styles").rglob("*.mplstyle")))
+            _register_styles(
+                sorted((Path(locations[0]) / "styles").rglob("*.mplstyle"))
+            )
         _scienceplots = bool(locations)
     return _scienceplots
 
@@ -78,7 +82,15 @@ def science_base(name: str = DEFAULT_PRESET) -> list[str]:
 def _style_stack(name: str, mode: Mode) -> list[Any]:
     """[*scienceplots base names, molplot rc overlay dict] for plt.style APIs."""
     register()
-    return [*science_base(name), rc_params(name, mode)]
+    from matplotlib.font_manager import fontManager
+
+    rc = rc_params(name, mode)
+    # A generic family resolves to one face. Additional named faces let
+    # matplotlib select a glyph from another font within the same string.
+    installed = {font.name for font in fontManager.ttflist}
+    family = rc["font.family"]
+    rc["font.family"] = [family, *(f for f in rc["font." + family] if f in installed)]
+    return [*science_base(name), rc]
 
 
 def use(name: str = DEFAULT_PRESET, mode: Mode = "light") -> None:

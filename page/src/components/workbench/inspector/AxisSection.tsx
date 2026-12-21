@@ -1,4 +1,4 @@
-import { Field, makeStyles, Select } from "@fluentui/react-components";
+import { Field, makeStyles, Select, Switch } from "@fluentui/react-components";
 import type { Node } from "@molcrafts/molplot/semantic";
 import type { JSX } from "react";
 import { NumberField } from "@/components/workbench/NumberField";
@@ -91,6 +91,13 @@ export function AxisSection({
             </option>
           ))}
         </Select>
+      </Field>
+      <Field label="Grid">
+        <Switch
+          checked={axis?.grid ?? false}
+          disabled={editState(node, "axis", "grid") !== "editable"}
+          onChange={(_, data) => void onSet("axis", "grid", data.checked)}
+        />
       </Field>
       <Field className={styles.list} label="Ticks">
         <CommitInput

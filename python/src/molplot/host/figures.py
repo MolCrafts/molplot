@@ -51,7 +51,7 @@ def _ignore_savefig() -> Iterator[None]:
 def _ignore_style_sheets() -> Iterator[None]:
     """Make ``style.use``/``style.context`` no-ops, so a workbench style governs.
 
-    ``molplot.use`` and ``molplot.style`` go through these too. Explicit rcParams
+    ``molplot.style`` is matplotlib's style module, so it goes through these too. Explicit rcParams
     assignments and artist keyword arguments stay as the script wrote them.
     """
     from contextlib import nullcontext
@@ -112,6 +112,9 @@ def load_script(
 
     from matplotlib import pyplot as plt
 
+    from molplot.engines.matplotlib.engine import tag_boxplots
+
+    tag_boxplots()  # so the boxes a script draws can be grouped
     if source is None:
         source = Path(path).read_bytes()
     ns: dict[str, Any] = {"__name__": "__main__", "__file__": str(Path(path).resolve())}

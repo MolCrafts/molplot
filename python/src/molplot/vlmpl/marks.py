@@ -12,14 +12,26 @@ from __future__ import annotations
 
 from typing import Any
 
-from .data import apply_transforms, as_number, is_temporal
+from .data import apply_transforms, as_number
+from .formats import colormap, number_format
 from .model import Unit
 from .scales import color_map, numeric_map
 
+#: Vega-Lite's default opacity for point marks.
+POINT_OPACITY = 0.7
+#: A Vega size is an area in px²; matplotlib's is in pt² (1 px = 0.75 pt).
+PX2_TO_PT2 = 0.75**2
+
+
+def _xy(ax: Any, r: dict, enc: dict, a: str) -> Any:
+    """A row's position on axis ``a``: data, a date number or a category index."""
+    ch = enc[a]
+    if ch.type in ("nominal", "ordinal", "temporal"):
+        return _position(ax, r, enc, a)
+    return r[ch.field]
+
 
 def _draw_line(ax: Any, rows: list[dict], enc: dict, mark: dict) -> bool:
-    xf = enc["x"].field
-    yf = enc["y"].field
     color = enc.get("color")
     cf = color.field if color else None
     cmap = color_map(color)
@@ -41,10 +53,11 @@ def _draw_line(ax: Any, rows: list[dict], enc: dict, mark: dict) -> bool:
             order.append(key)
         groups[key].append(r)
 
+    point = bool(mark.get("point"))
     labelled = False
     seen_labels: set = set()
     for cval, _dval in order:
-        grp = sorted(groups[(cval, _dval)], key=lambda r: r[xf])
+        grp = sorted(groups[(cval, _dval)], key=lambda r: _xy(ax, r, enc, "x"))
         color_v = cmap.mapping.get(cval) if cmap.kind == "nominal" else None
         lw = width_map.get(cval) if width_map else uniform_width
         alpha = op_map.get(cval) if op_map else uniform_opacity
@@ -53,12 +66,13 @@ def _draw_line(ax: Any, rows: list[dict], enc: dict, mark: dict) -> bool:
         if label is not None:
             seen_labels.add(cval)
         ax.plot(
-            [r[xf] for r in grp],
-            [r[yf] for r in grp],
+            [_xy(ax, r, enc, "x") for r in grp],
+            [_xy(ax, r, enc, "y") for r in grp],
             label=label,
             color=color_v,
             linewidth=lw,
             alpha=alpha,
+            marker="o" if point else None,
         )
         labelled = labelled or cval is not None
     return labelled
@@ -68,34 +82,37 @@ def _draw_point(ax: Any, rows: list[dict], enc: dict, mark: dict) -> bool:
     if not rows:
         return False
     xf = enc["x"].field
-    yf = enc["y"].field
     color = enc.get("color")
     cf = color.field if color else None
     cmap = color_map(color)
     if mark.get("opacity") == 0:
         return False
+    size = mark.get("size", 30) * PX2_TO_PT2
+    alpha = mark.get("opacity", POINT_OPACITY)
     if "yOffset" in enc:
         for key in enc["yOffset"].sort:
             group = [r for r in rows if r[cf] == key]
             ax.scatter(
                 [r[xf] for r in group],
                 [_position(ax, r, enc, "y") for r in group],
-                s=mark["size"],
+                s=size,
+                alpha=alpha,
                 color=cmap.mapping[key],
                 label=key,
                 zorder=3,
             )
         return True
-    xs = [r[xf] for r in rows]
-    ys = [r[yf] for r in rows]
-    size = mark.get("size", 36)
-    alpha = mark.get("opacity")
+    xs = [_xy(ax, r, enc, "x") for r in rows]
+    ys = [_xy(ax, r, enc, "y") for r in rows]
     if cmap.kind == "quantitative" and cf:
         sc = ax.scatter(
-            xs, ys, c=[r[cf] for r in rows], cmap=cmap.mapping, s=size, alpha=alpha
+            xs, ys, c=[r[cf] for r in rows], cmap=colormap(cmap.mapping), s=size, alpha=alpha
         )
         if color.wants_legend:
-            ax.figure.colorbar(sc, ax=ax)
+            bar = ax.figure.colorbar(sc, ax=ax)
+            title = color.legend.get("title", cf) if isinstance(color.legend, dict) else cf
+            if title:
+                bar.set_label(str(title))
     elif cmap.kind == "nominal" and cf:
         ax.scatter(
             xs, ys, c=[cmap.mapping.get(r[cf]) for r in rows], s=size, alpha=alpha
@@ -125,49 +142,60 @@ def _draw_bar(ax: Any, rows: list[dict], enc: dict, mark: dict) -> bool:
         opacity.value if (opacity is not None and opacity.is_value) else None
     )
 
-    cats = list(dict.fromkeys(r[cat_f] for r in rows))
+    cats = list(cat_ch.sort) if cat_ch.sort else list(dict.fromkeys(r[cat_f] for r in rows))
     keys = list(dict.fromkeys(r[color_field] for r in rows)) if color_field else [None]
+    order = enc.get("order")
+    if order is not None and order.field and color_field:
+        # Stack in the order channel's order: the first series sits on the axis.
+        rank = {}
+        for r in rows:
+            rank.setdefault(r[color_field], r.get(order.field, 0))
+        keys.sort(key=lambda k: rank.get(k, 0))
     cat_idx = {c: i for i, c in enumerate(cats)}
     pos = np.arange(len(cats), dtype=float)
-    bottoms = np.zeros(len(cats))
-    band = 0.8
+    # Vega's band: the category step minus its inner padding.
+    padding = cat_ch.scale.padding_inner if cat_ch.scale else None
+    band = 1 - padding if padding is not None else 0.8
     bar_w = band / max(1, len(keys)) if grouped else band
+    above = np.zeros(len(cats))
+    below = np.zeros(len(cats))
 
     for gi, key in enumerate(keys):
         vals = np.zeros(len(cats))
+        present = np.zeros(len(cats), dtype=bool)
         for r in rows:
             if color_field and r[color_field] != key:
                 continue
-            vals[cat_idx[r[cat_f]]] = r[val_f]
+            j = cat_idx[r[cat_f]]
+            vals[j] = r[val_f] if r[val_f] is not None else 0
+            present[j] = True
         color_v = cmap.mapping.get(key) if cmap.kind == "nominal" else None
         label = None if key is None else str(key)
         offs = pos - band / 2 + bar_w * (gi + 0.5) if grouped else pos
-        if horizontal:
-            ax.barh(
-                offs,
-                vals,
-                height=bar_w,
-                left=bottoms if stacked else None,
-                color=color_v,
-                label=label,
-                alpha=overlay_alpha,
-            )
-        else:
-            ax.bar(
-                offs,
-                vals,
-                width=bar_w,
-                bottom=bottoms if stacked else None,
-                color=color_v,
-                label=label,
-                alpha=overlay_alpha,
-            )
+        # Vega-Lite stacks positive values up and negative values down from zero.
+        base = np.where(vals >= 0, above, below) if stacked else None
+        draw = ax.barh if horizontal else ax.bar
+        extent = {"height" if horizontal else "width": bar_w}
+        start = {"left" if horizontal else "bottom": base}
+        draw(
+            offs[present],
+            vals[present],
+            **{k: v for k, v in extent.items()},
+            **{k: (v[present] if v is not None else None) for k, v in start.items()},
+            color=color_v,
+            label=label,
+            alpha=overlay_alpha,
+        )
         if stacked:
-            bottoms += vals
+            above += np.where(vals > 0, vals, 0)
+            below += np.where(vals < 0, vals, 0)
 
     if horizontal:
         ax.set_yticks(pos)
         ax.set_yticklabels([str(c) for c in cats])
+        # Vega lists categories from the top.
+        if not ax.yaxis_inverted():
+            ax.invert_yaxis()
     else:
         ax.set_xticks(pos)
         ax.set_xticklabels([str(c) for c in cats])
@@ -193,6 +221,8 @@ def _draw_interval(ax: Any, rows: list[dict], enc: dict, mark: dict) -> bool:
         else list(dict.fromkeys(r[y_field] for r in rows))
     )
     ypos = {lbl: i for i, lbl in enumerate(labels)}
+    padding = y.scale.padding_inner if y is not None and y.scale else None
+    height = 1 - padding if padding is not None else 0.6
     xf = enc["x"].field if enc.get("x") else "start"
     x2f = enc["x2"].field if enc.get("x2") else "end"
 
@@ -209,7 +239,7 @@ def _draw_interval(ax: Any, rows: list[dict], enc: dict, mark: dict) -> bool:
             ypos[r[y_field]],
             end - start,
             left=start,
-            height=0.6,
+            height=height,
             color=color_v,
             alpha=alpha,
             label=label,
@@ -218,10 +248,8 @@ def _draw_interval(ax: Any, rows: list[dict], enc: dict, mark: dict) -> bool:
 
     ax.set_yticks(range(len(labels)))
     ax.set_yticklabels([str(lbl) for lbl in labels])
-    if rows and is_temporal(rows[0][xf]):
-        import matplotlib.dates as mdates
-
-        ax.xaxis.set_major_formatter(mdates.DateFormatter("%H:%M"))
+    # The first task row on top, as Vega draws a band scale.
+    ax.set_ylim(len(labels) - 0.5, -0.5)
     return bool(color_field)
 
 
@@ -240,18 +268,16 @@ def _color(row, enc, mark, rows):
     if cmap.kind == "nominal":
         return cmap.mapping[value]
     if cmap.kind == "quantitative":
-        from matplotlib import colormaps, colors
+        from matplotlib import colors
 
         values = [r[ch.field] for r in rows]
-        return colormaps[cmap.mapping](
-            colors.Normalize(min(values), max(values))(value)
-        )
+        return colormap(cmap.mapping)(colors.Normalize(min(values), max(values))(value))
     return value
 
 
-def _position(ax, r, enc, a):
+def _position(ax, r, enc, a, field=None):
     ch = enc[a]
-    v = r[ch.field]
+    v = r[field or ch.field]
     if ch.type == "temporal":
         return as_number(v)
     if ch.type != "nominal":
@@ -315,10 +341,15 @@ def _draw_rule(ax, rows, enc, mark):
         else:
             x, y = (_position(ax, r, enc, a) for a in ("x", "y"))
             if "x2" in enc and "y2" in enc:
+                # The far end, placed on the x and y scales (a category or a date).
+                end = (
+                    _position(ax, r, enc, "x", enc["x2"].field),
+                    _position(ax, r, enc, "y", enc["y2"].field),
+                )
                 ax.annotate(
                     "",
                     xy=(x, y),
-                    xytext=(r[enc["x2"].field], r[enc["y2"].field]),
+                    xytext=end,
                     arrowprops=dict(arrowstyle="-", shrinkA=0, shrinkB=0, **style),
                 )
             elif "x2" in enc or "y2" in enc:
@@ -367,12 +398,12 @@ def _draw_text(ax, rows, enc, mark):
     for r in rows:
         x, y = (_position(ax, r, enc, a) if a in enc else 0.5 for a in ("x", "y"))
         value = r[enc["text"].field] if "text" in enc else r["label"]
+        fmt = number_format(enc["text"].format) if enc.get("text") else None
+        quantitative = enc.get("text") is not None and enc["text"].type == "quantitative"
         ax.text(
             x,
             y,
-            format(value, ".2f")
-            if enc.get("text") and enc["text"].type == "quantitative"
-            else str(value),
+            fmt(value) if fmt and quantitative else str(value),
             transform=transform,
             color=_color(r, enc, mark, rows),
             fontsize=mark.get("fontSize"),

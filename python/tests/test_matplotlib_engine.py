@@ -939,6 +939,22 @@ def test_axis_tick_labels_are_host_hit_boxes():
     assert box["w"] > 0.5 * panel.w
 
 
+def test_error_bars_and_caps_are_host_hit_boxes():
+    fig, ax, engine, node = _errorbar_figure()
+    boxes = engine.workbench_extras()["hitBoxes"][node.id]
+    assert len(boxes) == 3
+    width, height = fig.bbox.width, fig.bbox.height
+    for (x, y), box in zip([(1, 1.2), (2, 2.2), (3, 3.2)], boxes):
+        # The top cap of each bar, in figure fractions measured from the top.
+        px, py = ax.transData.transform((x, y))
+        fx, fy = px / width, 1 - py / height
+        assert box["x"] <= fx <= box["x"] + box["w"]
+        assert box["y"] <= fy <= box["y"] + box["h"]
+        # Wide enough for the cap (3 pt either side), not a data-extent box.
+        assert box["w"] * width >= 6 * fig.dpi / 72 - 1e-6
+        assert box["w"] < 0.1
+
+
 @pytest.mark.parametrize(
     ("component", "prop", "node_suffix"),
     [("axis", "min", "/axis/x"), ("layout", "xMin", "/panel/0")],
@@ -1026,3 +1042,227 @@ def test_auto_format_on_log_axis_uses_log_formatter():
     ).ok
     assert isinstance(ax.xaxis.get_major_formatter(), ticker.LogFormatterSciNotation)
     assert _axis_node(engine).components.axis.format == "auto"
+
+
+# --- pyplot coverage: what a script draws, the workbench can select and edit ---
+
+
+def _set(engine, node_id, component, prop, value):
+    result = engine.apply(SetCommand(node_id, component, prop, value, engine.revision()), "t")
+    assert result.ok, result.error
+    return result
+
+
+def _series(engine, label):
+    return next(n for n in find_by_role(engine.reflect().root, "series") if n.label == label)
+
+
+def test_numeric_tick_labels_do_not_break_reflection():
+    fig, (a, b) = plt.subplots(1, 2)
+    a.boxplot([[1, 2, 3], [2, 3, 4]])
+    b.plot([1, 2, 3])
+    b.set_xticks([0, 1, 2], labels=[10, 20, 30])
+    engine = MatplotlibEngine(fig)
+    axis = next(n for n in _all_nodes(engine.reflect().root) if n.id == "figure/0/panel/1/axis/x")
+    assert axis.components.axis.tickLabels == ["10", "20", "30"]
+
+
+def test_log_tick_labels_read_as_powers_and_round_trip():
+    fig, ax = plt.subplots()
+    ax.plot([1, 10, 100], [1, 2, 3])
+    ax.set_xscale("log")
+    engine = MatplotlibEngine(fig)
+    axis = _axis_node(engine)
+    labels = axis.components.axis.tickLabels
+    assert "10²" in labels and "10⁰" in labels
+    # Committing the labels as shown keeps the formatter's own mathtext.
+    _set(engine, axis.id, "axis", "tickLabels", labels)
+    fig.canvas.draw()
+    assert any("10^{2}" in t.get_text() for t in ax.get_xticklabels())
+
+
+def test_scatter_is_named_renamed_resized_and_hit_on_its_points():
+    fig, ax = plt.subplots()
+    ax.scatter([1, 2, 3], [1, 2, 3], s=25, label="pts", color="#00b945")
+    ax.legend()
+    engine = MatplotlibEngine(fig)
+    node = _series(engine, "pts")
+    assert node.components.marker.size == pytest.approx(5)
+    _set(engine, node.id, "text", "content", "points")
+    _set(engine, node.id, "marker", "size", 8)
+    coll = ax.collections[0]
+    assert coll.get_label() == "points" and coll.get_sizes()[0] == pytest.approx(64)
+    assert ax.get_legend().texts[0].get_text() == "points"
+    assert f'id="{"molplot-" + node.id.replace("/", "-")}"' in engine.render().svg
+
+
+def test_hist_takes_its_label_and_legend_follows_a_recolour():
+    fig, ax = plt.subplots()
+    ax.hist([1, 1, 2, 3], label="counts", color="#0c5da5")
+    ax.legend()
+    engine = MatplotlibEngine(fig)
+    node = _series(engine, "counts")
+    _set(engine, node.id, "fill", "color", "#ff0000")
+    assert to_hex(ax.get_legend().legend_handles[0].get_facecolor()) == "#ff0000"
+    _set(engine, node.id, "text", "content", "n")
+    assert ax.get_legend().texts[0].get_text() == "n"
+
+
+def test_bars_have_a_stroke_a_name_their_whole_extent_and_one_box_each():
+    fig, ax = plt.subplots()
+    ax.bar(["a", "b", "c"], [1, 3, 2], label="bars")
+    engine = MatplotlibEngine(fig)
+    node = _series(engine, "bars")
+    assert node.editability["stroke"]["width"] == "editable"
+    _set(engine, node.id, "stroke", "color", "#ff0000")
+    _set(engine, node.id, "stroke", "width", 4)
+    assert all(to_hex(p.get_edgecolor()) == "#ff0000" for p in ax.patches)
+    box = node.components.geometry.bbox
+    first, last = (engine._bbox(p) for p in (ax.patches[0], ax.patches[-1]))
+    assert box.x == pytest.approx(first.x) and box.x + box.w == pytest.approx(last.x + last.w)
+    assert len(engine.workbench_extras()["hitBoxes"][node.id]) == 3
+
+
+def test_error_bars_without_a_data_line_take_a_stroke():
+    fig, ax = plt.subplots()
+    ax.errorbar([1, 2], [1, 2], yerr=0.2, fmt="none", capsize=3, label="eb")
+    engine = MatplotlibEngine(fig)
+    node = _series(engine, "eb")
+    assert node.editability["stroke"]["color"] == "editable"
+    _set(engine, node.id, "stroke", "color", "#ff0000")
+    _data, caps = ax.containers[0].lines[:2]
+    assert to_hex(ax.containers[0].lines[2][0].get_edgecolor()[0]) == "#ff0000"
+    assert all(to_hex(c.get_markeredgecolor()) == "#ff0000" for c in caps)
+
+
+def test_spans_patches_and_images_are_series():
+    fig, ax = plt.subplots()
+    ax.plot([0, 3], [0, 1])
+    ax.axvspan(1, 2, alpha=0.2, color="#00b945", label="window")
+    ax.add_patch(plt.Circle((2, 0.5), 0.2))
+    ax.imshow([[0, 1], [1, 0]], extent=(0, 1, 0, 1))
+    engine = MatplotlibEngine(fig)
+    labels = [n.label for n in find_by_role(engine.reflect().root, "series")]
+    assert "window" in labels and "Image" in labels and "Shape" in labels
+    span = _series(engine, "window")
+    _set(engine, span.id, "fill", "color", "#ff0000")
+    assert to_hex(ax.patches[0].get_facecolor()) == "#ff0000"
+    _set(engine, _series(engine, "Image").id, "appearance", "visible", False)
+    assert not ax.images[0].get_visible()
+
+
+def test_colorbar_label_is_editable():
+    fig, ax = plt.subplots()
+    image = ax.imshow([[0, 1], [1, 0]])
+    bar = fig.colorbar(image, ax=ax, label="intensity")
+    engine = MatplotlibEngine(fig)
+    node = find_by_role(engine.reflect().root, "colorbar")[0]
+    assert node.components.text.content == "intensity"
+    _set(engine, node.id, "text", "content", "counts")
+    _set(engine, node.id, "typography", "size", 14)
+    assert bar.ax.yaxis.label.get_text() == "counts"
+    assert bar.ax.yaxis.label.get_fontsize() == 14
+
+
+def test_figure_legends_figure_text_and_inset_axes_are_reflected():
+    fig, ax = plt.subplots()
+    (line,) = ax.plot([0, 1], label="a")
+    inset = ax.inset_axes([0.6, 0.6, 0.3, 0.3])
+    inset.plot([1, 0])
+    fig.legend(handles=[line], loc="upper left")
+    fig.text(0.5, 0.01, "note")
+    engine = MatplotlibEngine(fig)
+    root = engine.reflect().root
+    ids = {n.id: n for n in _all_nodes(root)}
+    assert "figure/0/legend/0" in ids and "figure/0/panel/1" in ids
+    note = ids["figure/0/annotation/0"]
+    assert note.components.text.content == "note"
+    _set(engine, note.id, "text", "content", "Note")
+    _set(engine, "figure/0/legend/0", "appearance", "visible", False)
+    assert fig.texts[0].get_text() == "Note" and not fig.legends[0].get_visible()
+
+
+def test_unlabelled_lines_read_as_series_and_secondary_axes_are_not_moved():
+    fig, ax = plt.subplots()
+    ax.boxplot([[1, 2, 3]])
+    ax.secondary_xaxis("top")
+    engine = MatplotlibEngine(fig)
+    root = engine.reflect().root
+    # Boxplot lines are one box, named by its tick.
+    assert [n.label for n in find_by_role(root, "series")] == ["1"]
+    secondary = next(n for n in find_by_role(root, "panel") if n.label == "Secondary axis")
+    assert secondary.editability["layout"]["xMin"] == "readonly"
+    assert "fill" not in secondary.editability
+
+
+def test_axis_grid_is_reported_and_toggled():
+    fig, ax = plt.subplots()
+    ax.plot([0, 1])
+    ax.grid(True)
+    engine = MatplotlibEngine(fig)
+    x_axis = _axis_node(engine)
+    assert x_axis.components.axis.grid is True
+    _set(engine, x_axis.id, "axis", "grid", False)
+    assert not any(t.gridline.get_visible() for t in ax.xaxis.get_major_ticks())
+    assert any(t.gridline.get_visible() for t in ax.yaxis.get_major_ticks())
+    assert _axis_node(engine).components.axis.grid is False
+
+
+def test_each_box_of_a_boxplot_is_one_series():
+    fig, ax = plt.subplots()
+    ax.boxplot([[1, 2, 3, 9], [2, 3, 4]], tick_labels=["GAFF", "Omni"], patch_artist=True)
+    ax.plot([1, 2], [5, 5], label="ref")
+    engine = MatplotlibEngine(fig)
+    series = find_by_role(engine.reflect().root, "series")
+    assert [n.label for n in series] == ["GAFF", "Omni", "ref"]
+    gaff = series[0]
+    assert {"stroke", "fill", "marker", "text"} <= set(gaff.editability)
+    _set(engine, gaff.id, "stroke", "color", "#ff0000")
+    _set(engine, gaff.id, "fill", "color", "#00ff00")
+    _set(engine, gaff.id, "marker", "color", "#0000ff")
+    box, other = ax.patches
+    whiskers = [line for line in ax.lines if to_hex(line.get_color()) == "#ff0000"]
+    assert len(whiskers) == 4  # two whiskers and two caps of the first box only
+    assert to_hex(box.get_edgecolor()) == "#ff0000" and to_hex(box.get_facecolor()) == "#00ff00"
+    assert to_hex(other.get_facecolor()) != "#00ff00"
+    # The median keeps its own colour.
+    medians = [l for l in ax.lines if getattr(l, "_molplot_box", (0, 0, ""))[2] == "medians"]
+    assert to_hex(medians[0].get_color()) != "#ff0000"
+    fliers = [l for l in ax.lines if getattr(l, "_molplot_box", (0, 0, ""))[2] == "fliers"]
+    assert to_hex(fliers[0].get_markerfacecolor()) == "#0000ff"
+    (hit,) = engine.workbench_extras()["hitBoxes"][gaff.id]
+    assert hit["w"] > 0 and hit["h"] > 0
+
+
+def test_a_labelled_box_renames_with_its_legend_row():
+    fig, ax = plt.subplots()
+    ax.boxplot([[1, 2, 3], [2, 3, 4]], label=["A", "B"])
+    ax.legend()
+    engine = MatplotlibEngine(fig)
+    node = _series(engine, "B")
+    _set(engine, node.id, "text", "content", "Omni")
+    _set(engine, node.id, "appearance", "visible", False)
+    assert [t.get_text() for t in ax.get_legend().texts] == ["A", "Omni"]
+    hidden = [a for a in [*ax.lines, *ax.patches] if not a.get_visible()]
+    assert hidden and all(getattr(a, "_molplot_box")[1] == 1 for a in hidden)
+
+
+def test_annotation_arrow_is_part_of_its_annotation():
+    fig, ax = plt.subplots()
+    ax.plot([0, 4], [0, 4])
+    note = ax.annotate("peak", (1, 1), (3, 3), arrowprops={"arrowstyle": "-|>"})
+    engine = MatplotlibEngine(fig)
+    node = find_by_role(engine.reflect().root, "annotation")[0]
+    assert node.editability["stroke"]["color"] == "editable"
+    _set(engine, node.id, "stroke", "color", "#ff0000")
+    _set(engine, node.id, "stroke", "width", 4)
+    arrow = note.arrow_patch
+    assert to_hex(arrow.get_edgecolor()) == "#ff0000" and to_hex(arrow.get_facecolor()) == "#ff0000"
+    assert note.get_text() == "peak"
+    # Clickable along the shaft: the arrow's midpoint lies in one of its boxes.
+    boxes = engine.workbench_extras()["hitBoxes"][node.id]
+    px, py = ax.transData.transform((2, 2))
+    fx, fy = px / fig.bbox.width, 1 - py / fig.bbox.height
+    assert any(b["x"] <= fx <= b["x"] + b["w"] and b["y"] <= fy <= b["y"] + b["h"] for b in boxes)
+    # Not one big box over the whole diagonal.
+    assert max(b["w"] * b["h"] for b in boxes) < 0.01

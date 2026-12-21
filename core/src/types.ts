@@ -6,7 +6,10 @@ export interface SeriesPoint {
 }
 
 /** Absolute endpoints or symmetric magnitudes, aligned with the observations. */
-export type Bounds = number[] | { lower: number[]; upper: number[] };
+export type Bounds =
+  | number[]
+  | { lower: number[]; upper: number[] }
+  | { sd: number[] };
 export interface Uncertainty {
   band?: { sd: number[] } | { lower: number[]; upper: number[] };
   xerr?: Bounds;

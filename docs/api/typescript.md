@@ -53,7 +53,11 @@ new RawChart(container, { spec });
 ```
 
 `annotateSpec` also accepts `text` marks with `x`, `y`, `label` and optional
-`dx`, `dy`, and `bracket` marks with `x`, `y`, `x2`, `y2`, `label`.
+`dx`, `dy`, and `bracket` marks with `x`, `y`, `x2`, `y2`, `label` (numbers or
+categories; between categories the label sits at the first end). Another mark
+type throws. `xerr`, `yerr` and interval `xerr` also accept `{ sd: [...] }`.
+A bar value axis with `type: "log"` or a `range` gets that scale; stacked bars
+carry an `order` channel so they stack in series order.
 `panelsSpec` supports `row`, `column` and `grid` with `columns`.
 The base plot `width` is in pixels. All panels use the first panel's preset.
 

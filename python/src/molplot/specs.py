@@ -76,19 +76,55 @@ def _clean(d: dict[str, Any]) -> dict[str, Any]:
     return {k: v for k, v in d.items() if v is not None}
 
 
-def _axis(label: str | None) -> dict[str, Any]:
-    return {"title": label, "grid": True}
+def _axis(
+    label: str | None, fmt: str | None = None, ticks: int | None = None
+) -> dict[str, Any]:
+    """TS ``axisDef``: ``fmt`` is a d3-format string, ``ticks`` a tick count hint."""
+    return {"title": label, **_clean({"format": fmt, "tickCount": ticks}), "grid": True}
 
 
-def _scale(log: bool, domain: Sequence[float] | None) -> dict[str, Any]:
+def _scale(
+    log: bool, domain: Sequence[float] | None, zero: bool = False
+) -> dict[str, Any]:
+    """TS ``scaleDef``. ``zero`` is TS ``rangemode: "tozero"``."""
     return _clean(
         {
             "type": "log" if log else "linear",
             "domain": list(domain) if domain else None,
-            "zero": False,
+            "zero": bool(zero),
             "nice": domain is None,
         }
     )
+
+
+def _value_scale(
+    log: bool, domain: Sequence[float] | None, zero: bool = False
+) -> dict[str, Any] | None:
+    """A bar value scale: only when the axis is log or has a fixed range."""
+    return _scale(log, domain, zero) if log or domain else None
+
+
+def _is_number(value: Any) -> bool:
+    import numbers
+
+    return isinstance(value, numbers.Number) and not isinstance(value, bool)
+
+
+def _per_point(value: Any) -> list[Any] | None:
+    """A per-point sequence (list, tuple or array), as plain Python values."""
+    if value is None or isinstance(value, (str, bytes, dict)):
+        return None
+    tolist = getattr(value, "tolist", None)
+    if callable(tolist):
+        value = tolist()
+    return list(value) if isinstance(value, (list, tuple)) else None
+
+
+def _pairs(x: Sequence[Any], y: Sequence[Any], what: str) -> list[tuple[Any, Any]]:
+    xs, ys = list(x), list(y)
+    if len(xs) != len(ys):
+        raise ValueError(f"{what}: x has {len(xs)} values and y has {len(ys)}")
+    return list(zip(xs, ys))
 
 
 def _base(name: str, mode: Mode, width: Any, height: int) -> dict[str, Any]:
@@ -110,6 +146,12 @@ def line_spec(
     y_log: bool = False,
     x_domain: Sequence[float] | None = None,
     y_domain: Sequence[float] | None = None,
+    x_format: str | None = None,
+    y_format: str | None = None,
+    x_ticks: int | None = None,
+    y_ticks: int | None = None,
+    x_zero: bool = False,
+    y_zero: bool = False,
     show_legend: bool = False,
     preset: str = DEFAULT_PRESET,
     mode: Mode = "light",
@@ -137,7 +179,7 @@ def line_spec(
             if s.get("mode", "lines") == "lines+markers":
                 marker_keys.append(key)
         start = len(rows)
-        for j, (xv, yv) in enumerate(zip(s["x"], s["y"])):
+        for j, (xv, yv) in enumerate(_pairs(s["x"], s["y"], f"series {s['id']!r}")):
             rows.append({"s": s["id"], "key": key, "i": j, "x": xv, "y": yv})
 
         for layer in _uncertainty(rows[start:], s, None):
@@ -192,14 +234,14 @@ def line_spec(
                 "x": {
                     "field": "x",
                     "type": "quantitative",
-                    "axis": _axis(x_label),
-                    "scale": _scale(x_log, x_domain),
+                    "axis": _axis(x_label, x_format, x_ticks),
+                    "scale": _scale(x_log, x_domain, x_zero),
                 },
                 "y": {
                     "field": "y",
                     "type": "quantitative",
-                    "axis": _axis(y_label),
-                    "scale": _scale(y_log, y_domain),
+                    "axis": _axis(y_label, y_format, y_ticks),
+                    "scale": _scale(y_log, y_domain, y_zero),
                 },
             },
             "layer": [
@@ -225,6 +267,9 @@ def line_spec(
         }
     )
     if extras:
+        # The legend draws its symbols from the first layer, a pale band or rule.
+        if show_legend:
+            color_enc["legend"] = {"title": None, "symbolOpacity": 1}
         for layer in extras.values():
             layer["encoding"]["color"] = color_enc
         spec["layer"] = [extras[k] for k in sorted(extras)] + spec["layer"]
@@ -259,6 +304,16 @@ def scatter_spec(
     size: float | None = None,
     x_label: str | None = None,
     y_label: str | None = None,
+    x_log: bool = False,
+    y_log: bool = False,
+    x_domain: Sequence[float] | None = None,
+    y_domain: Sequence[float] | None = None,
+    x_format: str | None = None,
+    y_format: str | None = None,
+    x_ticks: int | None = None,
+    y_ticks: int | None = None,
+    x_zero: bool = False,
+    y_zero: bool = False,
     customdata: Sequence[Any] | None = None,
     preset: str = DEFAULT_PRESET,
     mode: Mode = "light",
@@ -269,13 +324,14 @@ def scatter_spec(
     or a per-point list of numbers (mapped through ``colorscale``).
     ``xerr`` and ``yerr`` accept magnitudes or lower/upper arrays."""
     theme = resolve(preset, mode)
-    per_point = isinstance(color, (list, tuple))
-    numeric = per_point and len(color) > 0 and isinstance(color[0], (int, float))
+    colors = _per_point(color)
+    per_point = colors is not None
+    numeric = per_point and len(colors) > 0 and _is_number(colors[0])
     rows: list[dict[str, Any]] = []
-    for i, (xv, yv) in enumerate(zip(x, y)):
+    for i, (xv, yv) in enumerate(_pairs(x, y, "scatter")):
         row: dict[str, Any] = {"i": i, "x": xv, "y": yv}
         if per_point:
-            row["c"] = color[i]
+            row["c"] = colors[i]
         if customdata is not None:
             row["customdata"] = customdata[i]
         rows.append(row)
@@ -291,7 +347,7 @@ def scatter_spec(
     elif per_point:
         color_enc = {"field": "c", "type": "nominal", "scale": None, "legend": None}
 
-    mark_size = (size or theme["geometry"]["markerSize"]) ** 2
+    mark_size = (size if size is not None else theme["geometry"]["markerSize"]) ** 2
     mark = _clean(
         {
             "type": "point",
@@ -314,14 +370,14 @@ def scatter_spec(
                     "x": {
                         "field": "x",
                         "type": "quantitative",
-                        "axis": _axis(x_label),
-                        "scale": _scale(False, None),
+                        "axis": _axis(x_label, x_format, x_ticks),
+                        "scale": _scale(x_log, x_domain, x_zero),
                     },
                     "y": {
                         "field": "y",
                         "type": "quantitative",
-                        "axis": _axis(y_label),
-                        "scale": _scale(False, None),
+                        "axis": _axis(y_label, y_format, y_ticks),
+                        "scale": _scale(y_log, y_domain, y_zero),
                     },
                     "color": color_enc,
                 }
@@ -367,26 +423,91 @@ def bar_spec(
     bargap: float | None = None,
     x_label: str | None = None,
     y_label: str | None = None,
+    x_log: bool = False,
+    y_log: bool = False,
+    x_domain: Sequence[float] | None = None,
+    y_domain: Sequence[float] | None = None,
+    x_format: str | None = None,
+    y_format: str | None = None,
+    x_ticks: int | None = None,
+    y_ticks: int | None = None,
+    x_zero: bool = False,
+    y_zero: bool = False,
     preset: str = DEFAULT_PRESET,
     mode: Mode = "light",
     width: Any = "container",
     height: int = 300,
 ) -> dict[str, Any]:
-    """Bar spec. ``series`` = ``[{id, label?, color?, values:[...]}]`` aligned
-    to ``categories``. ``mode_`` in {group, stack, overlay}."""
+    """Bar spec. ``series`` = ``[{id, label?, color?, type?, values:[...],
+    text?:[...], customdata?:[...]}]``; ``values`` follow ``categories`` and may
+    stop early. ``type: "line"`` draws the series as a line over the bars (in
+    stack mode, the running total of the bars). ``mode_`` in {group, stack,
+    overlay}. The log/domain/zero options apply to the value axis, which is x
+    when ``orientation="h"``."""
     theme = resolve(preset, mode)
     horizontal = orientation == "h"
     keys: list[str] = []
     colors: list[str] = []
-    rows: list[dict[str, Any]] = []
     for i, s in enumerate(series):
         key = s.get("label", s["id"])
         if key not in keys:
             keys.append(key)
             colors.append(s.get("color", theme["palette"][i % len(theme["palette"])]))
-        for j, cat in enumerate(categories):
+
+    def points(s: dict[str, Any]) -> list[tuple[int, Any, Any]]:
+        values = list(s["values"])
+        if len(values) > len(categories):
+            raise ValueError(
+                f"series {s['id']!r}: {len(values)} values for {len(categories)} categories"
+            )
+        return [(j, categories[j], v) for j, v in enumerate(values)]
+
+    def extra(s: dict[str, Any], name: str, j: int) -> dict[str, Any]:
+        per_point = s.get(name)
+        if per_point is None or j >= len(per_point) or per_point[j] is None:
+            return {}
+        return {name: per_point[j]}
+
+    bars = [s for s in series if s.get("type", "bar") == "bar"]
+    lines = [s for s in series if s.get("type") == "line"]
+    rows: list[dict[str, Any]] = []
+    stack = mode_ == "stack"
+    for o, s in enumerate(series):
+        if s.get("type", "bar") != "bar":
+            continue
+        key = s.get("label", s["id"])
+        for j, cat, val in points(s):
             rows.append(
-                {"s": s["id"], "key": key, "i": j, "cat": cat, "val": s["values"][j]}
+                {
+                    "s": s["id"],
+                    "key": key,
+                    "i": j,
+                    "cat": cat,
+                    "val": val,
+                    **extra(s, "text", j),
+                    **extra(s, "customdata", j),
+                    # Stack order: the first series sits on the axis.
+                    **({"o": o} if stack else {}),
+                }
+            )
+    line_rows: list[dict[str, Any]] = []
+    cumulative: dict[int, float] = {}
+    if stack:
+        for s in bars:
+            for j, _cat, val in points(s):
+                cumulative[j] = cumulative.get(j, 0) + (val if val is not None else 0)
+    for s in lines:
+        key = s.get("label", s["id"])
+        for j, cat, val in points(s):
+            line_rows.append(
+                {
+                    "s": s["id"],
+                    "key": key,
+                    "i": j,
+                    "cat": cat,
+                    "val": cumulative.get(j, 0) if stack else val,
+                    **extra(s, "customdata", j),
+                }
             )
 
     cat_channel = "y" if horizontal else "x"
@@ -398,6 +519,17 @@ def bar_spec(
         "scale": {"domain": keys, "range": colors},
         "legend": {"title": None} if show_legend else None,
     }
+    cat_axis = (
+        _axis(y_label, y_format, y_ticks) if horizontal else _axis(x_label, x_format, x_ticks)
+    )
+    val_axis = (
+        _axis(x_label, x_format, x_ticks) if horizontal else _axis(y_label, y_format, y_ticks)
+    )
+    val_scale = (
+        _value_scale(x_log, x_domain, x_zero)
+        if horizontal
+        else _value_scale(y_log, y_domain, y_zero)
+    )
 
     encoding = _clean(
         {
@@ -406,22 +538,26 @@ def bar_spec(
                 "field": "cat",
                 "type": "nominal",
                 "sort": None,
-                "axis": _axis(y_label if horizontal else x_label),
+                "axis": cat_axis,
                 "scale": {
                     "paddingInner": bargap
                     if bargap is not None
                     else theme["geometry"]["barGap"]
                 },
             },
-            val_channel: {
-                "field": "val",
-                "type": "quantitative",
-                "axis": _axis(x_label if horizontal else y_label),
-                "stack": True if mode_ == "stack" else None,
-            },
+            val_channel: _clean(
+                {
+                    "field": "val",
+                    "type": "quantitative",
+                    "axis": val_axis,
+                    "scale": val_scale,
+                }
+            )
+            | {"stack": True if stack else None},
             "color": color_enc,
             offset_channel: {"field": "key"} if mode_ == "group" else None,
             "opacity": {"value": 0.65} if mode_ == "overlay" else None,
+            "order": {"field": "o", "type": "quantitative"} if stack else None,
         }
     )
     spec = _base(preset, mode, width, height)
@@ -439,6 +575,19 @@ def bar_spec(
             "encoding": encoding,
         }
     ]
+    if lines:
+        spec["layer"].append(
+            {
+                "data": {"name": "line", "values": line_rows},
+                "mark": {"type": "line", "point": True, "strokeWidth": 2, "clip": True},
+                "encoding": {
+                    cat_channel: {"field": "cat", "type": "nominal"},
+                    val_channel: {"field": "val", "type": "quantitative"},
+                    "color": color_enc,
+                    "detail": {"field": "key", "type": "nominal"},
+                },
+            }
+        )
     return spec
 
 
@@ -453,6 +602,8 @@ def gantt_spec(
     bar_width: int = 18,
     show_legend: bool = True,
     x_label: str | None = None,
+    x_format: str | None = None,
+    x_ticks: int | None = None,
     preset: str = DEFAULT_PRESET,
     mode: Mode = "light",
     width: Any = "container",
@@ -471,16 +622,7 @@ def gantt_spec(
     padding = max(0.05, min(0.7, 1 - bar_width / row_height))
     h = height if height is not None else max(160, row_height * len(label_order) + 40)
 
-    def iso(value):
-        from datetime import datetime, timezone
-
-        if isinstance(value, (int, float)):
-            return (
-                datetime.fromtimestamp(value / 1000, timezone.utc)
-                .isoformat(timespec="milliseconds")
-                .replace("+00:00", "Z")
-            )
-        return value
+    iso = _iso
 
     rows = [
         {
@@ -505,7 +647,7 @@ def gantt_spec(
                 "x": {
                     "field": "start",
                     "type": "temporal",
-                    "axis": _axis(x_label),
+                    "axis": _axis(x_label, x_format, x_ticks),
                     "title": None,
                 },
                 "x2": {"field": "end"},
@@ -526,7 +668,8 @@ def gantt_spec(
                 },
                 "opacity": {
                     "field": "group",
-                    "type": "nominal",
+                    # Ordinal: Vega-Lite drops an opacity scale on a nominal field.
+                    "type": "ordinal",
                     "scale": {"domain": groups, "range": opacities},
                     "legend": None,
                 },
@@ -543,8 +686,40 @@ def gantt_spec(
     return spec
 
 
+def _iso(value: Any) -> Any:
+    """A time as JavaScript ``Date.toISOString()`` writes it (UTC, ms, ``Z``).
+
+    Numbers are epoch milliseconds; a naive datetime is taken as UTC; a date is
+    its UTC midnight; strings pass through, as in the TS ``toIso``.
+    """
+    from datetime import date, datetime, timedelta, timezone
+
+    def fmt(moment: datetime) -> str:
+        if moment.tzinfo is None:
+            moment = moment.replace(tzinfo=timezone.utc)
+        moment = moment.astimezone(timezone.utc)
+        return moment.isoformat(timespec="milliseconds").replace("+00:00", "Z")
+
+    if hasattr(value, "dtype") and str(getattr(value, "dtype", "")).startswith("datetime64"):
+        import numpy as np
+
+        value = int(np.datetime64(value, "ms").astype("int64"))
+    if hasattr(value, "to_pydatetime"):  # pandas Timestamp
+        value = value.to_pydatetime()
+    if isinstance(value, datetime):
+        return fmt(value)
+    if isinstance(value, date):
+        return fmt(datetime(value.year, value.month, value.day))
+    if _is_number(value):
+        epoch = datetime(1970, 1, 1, tzinfo=timezone.utc)
+        return fmt(epoch + timedelta(milliseconds=float(value)))
+    return value
+
+
 def _bounds(values, error):
     """Expand a symmetric error vector or explicit limits once, in data space."""
+    if isinstance(error, dict) and "sd" in error:
+        error = error["sd"]
     if isinstance(error, dict):
         lo, hi = error["lower"], error["upper"]
     else:
@@ -571,9 +746,7 @@ def _uncertainty(rows, series, color, solid=None):
             continue
         band = kind == "band"
         axis = "y" if band else kind[0]
-        lo, hi = _bounds(
-            [r[axis] for r in rows], error.get("sd", error) if band else error
-        )
+        lo, hi = _bounds([r[axis] for r in rows], error)
         low, high = kind + "Low", kind + "High"
         for r, a, b in zip(rows, lo, hi):
             r[low], r[high] = a, b
@@ -607,7 +780,13 @@ def interval_spec(
     labels=False,
     x_label=None,
     y_label=None,
+    x_log=False,
     x_domain=None,
+    x_format=None,
+    y_format=None,
+    x_ticks=None,
+    y_ticks=None,
+    x_zero=False,
     preset=DEFAULT_PRESET,
     mode="light",
     width="container",
@@ -633,15 +812,15 @@ def interval_spec(
         )
     x = {
         "type": "quantitative",
-        "axis": _axis(x_label),
-        "scale": _scale(False, x_domain),
+        "axis": _axis(x_label, x_format, x_ticks),
+        "scale": _scale(x_log, x_domain, x_zero),
     }
     enc = {
         "y": {
             "field": "cat",
             "type": "nominal",
             "sort": list(categories),
-            "axis": _axis(y_label),
+            "axis": _axis(y_label, y_format, y_ticks),
             "scale": {"paddingInner": 0.3, "domain": list(categories)},
         },
         "yOffset": {"field": "key", "type": "nominal", "sort": keys},
@@ -694,6 +873,10 @@ def interval_spec(
     }
 
 
+def _mid(a, b):
+    return (a + b) / 2 if _is_number(a) and _is_number(b) else a
+
+
 def annotate_spec(spec, marks):
     """Add rule/span (axis, at, end), text (x, y, label) or a two-ended
     bracket (x, y, x2, y2, label). Spans draw behind the data."""
@@ -707,6 +890,28 @@ def annotate_spec(spec, marks):
         a: next((l["encoding"][a] for l in layers if a in l["encoding"]), {})
         for a in ("x", "y")
     }
+
+    # Categories in data order. A layer with `sort: null` placed before the data
+    # makes Vega-Lite sort the merged domain, so an annotation names them.
+    def categories(a):
+        out = []
+        for l in layers:
+            field = l["encoding"].get(a, {}).get("field")
+            rows = (l.get("data") or {}).get("values", (spec.get("data") or {}).get("values"))
+            if not isinstance(field, str) or not rows:
+                continue
+            for r in rows:
+                if r.get(field) not in out:
+                    out.append(r.get(field))
+        return out
+
+    domains = {a: categories(a) for a in ("x", "y")}
+
+    def ordered(a):
+        nominal = axes[a].get("type") == "nominal"
+        unsorted = "sort" in axes[a] and axes[a]["sort"] is None
+        return {"domain": domains[a]} if nominal and unsorted and domains[a] else None
+
     for m in marks:
         kind = m["type"]
         color = m.get("color", spec["config"]["axis"]["labelColor"])
@@ -723,6 +928,8 @@ def annotate_spec(spec, marks):
             for a in ("x", "y"):
                 if a in enc and "sort" in axes[a]:
                     enc[a]["sort"] = axes[a]["sort"]
+                if a in enc and ordered(a):
+                    enc[a]["scale"] = ordered(a)
             if t == "text":
                 row["label"] = m["label"]
                 enc["text"] = {"field": "label", "type": "nominal"}
@@ -778,7 +985,8 @@ def annotate_spec(spec, marks):
                 )
             add(
                 "text",
-                dict(x=(x + x2) / 2, y=(y + y2) / 2),
+                # A category has no midpoint: the label sits at the first end.
+                dict(x=_mid(x, x2), y=_mid(y, y2)),
                 align="left",
                 dx=7,
                 dy=0 if x == x2 else -9,

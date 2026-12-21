@@ -145,3 +145,35 @@ describe("double-click text editing", () => {
     expect(field.selectionEnd).toBe("Title".length);
   });
 });
+
+describe("axis grid", () => {
+  it("turns the major grid off from the axis inspector", async () => {
+    const onApply = rs.fn(async () => true);
+    const axis: Node = {
+      id: "figure/0/panel/0/axis/x",
+      role: "axis",
+      label: "x axis",
+      children: [],
+      components: { axis: { scale: "linear", grid: true } },
+      editability: { axis: { grid: "editable" } },
+    };
+    await view.render(
+      <Inspector
+        result={figure([axis])}
+        selectedId={axis.id}
+        onApply={onApply}
+        {...panelProps}
+      />,
+    );
+    const grid = view.getByRole<HTMLInputElement>("switch", { name: "Grid" });
+    expect(grid.checked).toBe(true);
+    await click(grid);
+    expect(onApply).toHaveBeenCalledWith(
+      expect.objectContaining({
+        component: "axis",
+        property: "grid",
+        value: false,
+      }),
+    );
+  });
+});

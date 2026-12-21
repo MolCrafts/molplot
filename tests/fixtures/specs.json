@@ -1,0 +1,5765 @@
+{
+  "line_axes_options": {
+    "$schema": "https://vega.github.io/schema/vega-lite/v6.json",
+    "config": {
+      "background": "transparent",
+      "font": "Times New Roman, Times, Nimbus Roman, STIXGeneral, Noto Sans CJK SC, Droid Sans Fallback, serif",
+      "padding": {
+        "left": 7,
+        "right": 7,
+        "top": 7,
+        "bottom": 7
+      },
+      "axis": {
+        "labelColor": "#e5e5e5",
+        "titleColor": "#e5e5e5",
+        "tickColor": "#e5e5e5",
+        "domainColor": "#e5e5e5",
+        "gridColor": "#444444",
+        "gridWidth": 0.5,
+        "labelFontSize": 8,
+        "titleFontSize": 9,
+        "labelFont": "Times New Roman, Times, Nimbus Roman, STIXGeneral, Noto Sans CJK SC, Droid Sans Fallback, serif",
+        "titleFont": "Times New Roman, Times, Nimbus Roman, STIXGeneral, Noto Sans CJK SC, Droid Sans Fallback, serif",
+        "titleFontStyle": "normal",
+        "labelFontStyle": "normal",
+        "titlePadding": 7,
+        "labelPadding": 4,
+        "grid": true,
+        "tickSize": 4,
+        "labelLimit": 200,
+        "titleLimit": 240,
+        "labelOverlap": true,
+        "labelFlush": true,
+        "labelAngle": 0
+      },
+      "legend": {
+        "labelColor": "#e5e5e5",
+        "titleColor": "#e5e5e5",
+        "labelFontSize": 8,
+        "titleFontSize": 8,
+        "labelFont": "Times New Roman, Times, Nimbus Roman, STIXGeneral, Noto Sans CJK SC, Droid Sans Fallback, serif",
+        "titleFont": "Times New Roman, Times, Nimbus Roman, STIXGeneral, Noto Sans CJK SC, Droid Sans Fallback, serif",
+        "symbolType": "circle",
+        "titleLimit": 160,
+        "labelLimit": 140,
+        "padding": 3,
+        "offset": 4,
+        "rowPadding": 2,
+        "columnPadding": 6,
+        "symbolSize": 40
+      },
+      "title": {
+        "color": "#e5e5e5",
+        "fontSize": 10,
+        "font": "Times New Roman, Times, Nimbus Roman, STIXGeneral, Noto Sans CJK SC, Droid Sans Fallback, serif",
+        "fontWeight": 600,
+        "fontStyle": "normal"
+      },
+      "text": {
+        "font": "Times New Roman, Times, Nimbus Roman, STIXGeneral, Noto Sans CJK SC, Droid Sans Fallback, serif",
+        "fontSize": 9,
+        "color": "#e5e5e5",
+        "fontStyle": "normal"
+      },
+      "view": {
+        "stroke": null,
+        "continuousWidth": 320,
+        "continuousHeight": 200
+      },
+      "line": {
+        "strokeWidth": 1
+      },
+      "point": {
+        "size": 9
+      },
+      "bar": {},
+      "range": {
+        "category": [
+          "#0c5da5",
+          "#00b945",
+          "#ff9500",
+          "#ff2c00",
+          "#845b97",
+          "#474747",
+          "#9e9e9e"
+        ],
+        "ramp": {
+          "scheme": "viridis"
+        },
+        "diverging": {
+          "scheme": "RdBu"
+        }
+      }
+    },
+    "width": 360,
+    "height": 240,
+    "autosize": {
+      "type": "fit",
+      "contains": "padding"
+    },
+    "data": {
+      "name": "table",
+      "values": [
+        {
+          "s": "A",
+          "key": "A",
+          "i": 0,
+          "x": 1,
+          "y": 2
+        },
+        {
+          "s": "A",
+          "key": "A",
+          "i": 1,
+          "x": 10,
+          "y": 3
+        },
+        {
+          "s": "A",
+          "key": "A",
+          "i": 2,
+          "x": 100,
+          "y": 5
+        },
+        {
+          "s": "B",
+          "key": "B",
+          "i": 0,
+          "x": 1,
+          "y": 1
+        },
+        {
+          "s": "B",
+          "key": "B",
+          "i": 1,
+          "x": 10,
+          "y": 2
+        }
+      ]
+    },
+    "encoding": {
+      "x": {
+        "field": "x",
+        "type": "quantitative",
+        "axis": {
+          "title": "t",
+          "format": ".1e",
+          "tickCount": 4,
+          "grid": true
+        },
+        "scale": {
+          "type": "log",
+          "zero": false,
+          "nice": true
+        }
+      },
+      "y": {
+        "field": "y",
+        "type": "quantitative",
+        "axis": {
+          "title": "E",
+          "grid": true
+        },
+        "scale": {
+          "type": "linear",
+          "domain": [0, 6],
+          "zero": true,
+          "nice": false
+        }
+      }
+    },
+    "layer": [
+      {
+        "params": [
+          {
+            "name": "zoomX",
+            "select": {
+              "type": "interval",
+              "encodings": ["x"],
+              "zoom": "view:wheel![event.molplotZoomX || event.shiftKey]"
+            },
+            "bind": "scales"
+          },
+          {
+            "name": "zoomY",
+            "select": {
+              "type": "interval",
+              "encodings": ["y"],
+              "zoom": "view:wheel![event.molplotZoomY || event.shiftKey]"
+            },
+            "bind": "scales"
+          }
+        ],
+        "mark": {
+          "type": "line",
+          "interpolate": "linear",
+          "clip": true
+        },
+        "encoding": {
+          "color": {
+            "field": "key",
+            "type": "nominal",
+            "scale": {
+              "domain": ["A", "B"],
+              "range": ["#0c5da5", "#ff0000"]
+            },
+            "legend": {
+              "title": null
+            }
+          },
+          "detail": {
+            "field": "s",
+            "type": "nominal"
+          },
+          "strokeWidth": {
+            "field": "key",
+            "type": "ordinal",
+            "scale": {
+              "domain": ["A", "B"],
+              "range": [3, 1]
+            },
+            "legend": null
+          },
+          "opacity": {
+            "field": "key",
+            "type": "ordinal",
+            "scale": {
+              "domain": ["A", "B"],
+              "range": [0.5, 1]
+            },
+            "legend": null
+          }
+        }
+      },
+      {
+        "transform": [
+          {
+            "filter": {
+              "field": "key",
+              "oneOf": ["A"]
+            }
+          }
+        ],
+        "mark": {
+          "type": "point",
+          "filled": true,
+          "size": 9,
+          "clip": true
+        },
+        "encoding": {
+          "color": {
+            "field": "key",
+            "type": "nominal",
+            "scale": {
+              "domain": ["A", "B"],
+              "range": ["#0c5da5", "#ff0000"]
+            },
+            "legend": {
+              "title": null
+            }
+          }
+        }
+      },
+      {
+        "mark": {
+          "type": "point",
+          "opacity": 0,
+          "size": 160,
+          "clip": true
+        },
+        "encoding": {
+          "color": {
+            "field": "key",
+            "type": "nominal",
+            "scale": {
+              "domain": ["A", "B"],
+              "range": ["#0c5da5", "#ff0000"]
+            },
+            "legend": {
+              "title": null
+            }
+          },
+          "tooltip": [
+            {
+              "field": "key",
+              "type": "nominal",
+              "title": "series"
+            },
+            {
+              "field": "x",
+              "type": "quantitative",
+              "format": ".4g"
+            },
+            {
+              "field": "y",
+              "type": "quantitative",
+              "format": ".4g"
+            }
+          ]
+        }
+      }
+    ]
+  },
+  "line_band_legend": {
+    "$schema": "https://vega.github.io/schema/vega-lite/v6.json",
+    "config": {
+      "background": "transparent",
+      "font": "Times New Roman, Times, Nimbus Roman, STIXGeneral, Noto Sans CJK SC, Droid Sans Fallback, serif",
+      "padding": {
+        "left": 7,
+        "right": 7,
+        "top": 7,
+        "bottom": 7
+      },
+      "axis": {
+        "labelColor": "#000000",
+        "titleColor": "#000000",
+        "tickColor": "#000000",
+        "domainColor": "#000000",
+        "gridColor": "#cccccc",
+        "gridWidth": 0.5,
+        "labelFontSize": 9,
+        "titleFontSize": 10,
+        "labelFont": "Times New Roman, Times, Nimbus Roman, STIXGeneral, Noto Sans CJK SC, Droid Sans Fallback, serif",
+        "titleFont": "Times New Roman, Times, Nimbus Roman, STIXGeneral, Noto Sans CJK SC, Droid Sans Fallback, serif",
+        "titleFontStyle": "normal",
+        "labelFontStyle": "normal",
+        "titlePadding": 7,
+        "labelPadding": 4,
+        "grid": true,
+        "tickSize": 4,
+        "labelLimit": 200,
+        "titleLimit": 240,
+        "labelOverlap": true,
+        "labelFlush": true,
+        "labelAngle": 0
+      },
+      "legend": {
+        "labelColor": "#000000",
+        "titleColor": "#000000",
+        "labelFontSize": 9,
+        "titleFontSize": 9,
+        "labelFont": "Times New Roman, Times, Nimbus Roman, STIXGeneral, Noto Sans CJK SC, Droid Sans Fallback, serif",
+        "titleFont": "Times New Roman, Times, Nimbus Roman, STIXGeneral, Noto Sans CJK SC, Droid Sans Fallback, serif",
+        "symbolType": "circle",
+        "titleLimit": 160,
+        "labelLimit": 140,
+        "padding": 3,
+        "offset": 4,
+        "rowPadding": 2,
+        "columnPadding": 6,
+        "symbolSize": 40
+      },
+      "title": {
+        "color": "#000000",
+        "fontSize": 12,
+        "font": "Times New Roman, Times, Nimbus Roman, STIXGeneral, Noto Sans CJK SC, Droid Sans Fallback, serif",
+        "fontWeight": 600,
+        "fontStyle": "normal"
+      },
+      "text": {
+        "font": "Times New Roman, Times, Nimbus Roman, STIXGeneral, Noto Sans CJK SC, Droid Sans Fallback, serif",
+        "fontSize": 10,
+        "color": "#000000",
+        "fontStyle": "normal"
+      },
+      "view": {
+        "stroke": null,
+        "continuousWidth": 320,
+        "continuousHeight": 200
+      },
+      "line": {
+        "strokeWidth": 1
+      },
+      "point": {
+        "size": 36
+      },
+      "bar": {},
+      "range": {
+        "category": [
+          "#0c5da5",
+          "#00b945",
+          "#ff9500",
+          "#ff2c00",
+          "#845b97",
+          "#474747",
+          "#9e9e9e"
+        ],
+        "ramp": {
+          "scheme": "viridis"
+        },
+        "diverging": {
+          "scheme": "RdBu"
+        }
+      }
+    },
+    "width": "container",
+    "height": 300,
+    "autosize": {
+      "type": "fit",
+      "contains": "padding"
+    },
+    "data": {
+      "name": "table",
+      "values": [
+        {
+          "s": "A",
+          "key": "A",
+          "i": 0,
+          "x": 1,
+          "y": 3,
+          "bandLow": 2,
+          "bandHigh": 4,
+          "xerrLow": 0.9,
+          "xerrHigh": 1.1
+        },
+        {
+          "s": "A",
+          "key": "A",
+          "i": 1,
+          "x": 2,
+          "y": 5,
+          "bandLow": 4,
+          "bandHigh": 6,
+          "xerrLow": 1.8,
+          "xerrHigh": 2.2
+        },
+        {
+          "s": "A",
+          "key": "A",
+          "i": 2,
+          "x": 3,
+          "y": 4,
+          "bandLow": 2,
+          "bandHigh": 6,
+          "xerrLow": 2.9,
+          "xerrHigh": 3.1
+        },
+        {
+          "s": "B",
+          "key": "B",
+          "i": 0,
+          "x": 1,
+          "y": 1,
+          "yerrLow": 0.5,
+          "yerrHigh": 1.5
+        },
+        {
+          "s": "B",
+          "key": "B",
+          "i": 1,
+          "x": 2,
+          "y": 2,
+          "yerrLow": 1.5,
+          "yerrHigh": 2.5
+        },
+        {
+          "s": "B",
+          "key": "B",
+          "i": 2,
+          "x": 3,
+          "y": 2,
+          "yerrLow": 1,
+          "yerrHigh": 3
+        }
+      ]
+    },
+    "encoding": {
+      "x": {
+        "field": "x",
+        "type": "quantitative",
+        "axis": {
+          "title": null,
+          "grid": true
+        },
+        "scale": {
+          "type": "linear",
+          "zero": false,
+          "nice": true
+        }
+      },
+      "y": {
+        "field": "y",
+        "type": "quantitative",
+        "axis": {
+          "title": null,
+          "grid": true
+        },
+        "scale": {
+          "type": "linear",
+          "zero": false,
+          "nice": true
+        }
+      }
+    },
+    "layer": [
+      {
+        "transform": [
+          {
+            "filter": {
+              "field": "bandLow",
+              "valid": true
+            }
+          }
+        ],
+        "mark": {
+          "type": "area",
+          "clip": true,
+          "opacity": 0.2
+        },
+        "encoding": {
+          "y": {
+            "field": "bandLow",
+            "type": "quantitative",
+            "stack": null
+          },
+          "y2": {
+            "field": "bandHigh"
+          },
+          "color": {
+            "field": "key",
+            "type": "nominal",
+            "scale": {
+              "domain": ["A", "B"],
+              "range": ["#0c5da5", "#00b945"]
+            },
+            "legend": {
+              "title": null,
+              "symbolOpacity": 1
+            }
+          },
+          "detail": {
+            "field": "s",
+            "type": "nominal"
+          }
+        }
+      },
+      {
+        "transform": [
+          {
+            "filter": {
+              "field": "xerrLow",
+              "valid": true
+            }
+          }
+        ],
+        "mark": {
+          "type": "rule",
+          "clip": true
+        },
+        "encoding": {
+          "x": {
+            "field": "xerrLow",
+            "type": "quantitative",
+            "stack": null
+          },
+          "x2": {
+            "field": "xerrHigh"
+          },
+          "color": {
+            "field": "key",
+            "type": "nominal",
+            "scale": {
+              "domain": ["A", "B"],
+              "range": ["#0c5da5", "#00b945"]
+            },
+            "legend": {
+              "title": null,
+              "symbolOpacity": 1
+            }
+          }
+        }
+      },
+      {
+        "transform": [
+          {
+            "filter": {
+              "field": "yerrLow",
+              "valid": true
+            }
+          }
+        ],
+        "mark": {
+          "type": "rule",
+          "clip": true
+        },
+        "encoding": {
+          "y": {
+            "field": "yerrLow",
+            "type": "quantitative",
+            "stack": null
+          },
+          "y2": {
+            "field": "yerrHigh"
+          },
+          "color": {
+            "field": "key",
+            "type": "nominal",
+            "scale": {
+              "domain": ["A", "B"],
+              "range": ["#0c5da5", "#00b945"]
+            },
+            "legend": {
+              "title": null,
+              "symbolOpacity": 1
+            }
+          }
+        }
+      },
+      {
+        "params": [
+          {
+            "name": "zoomX",
+            "select": {
+              "type": "interval",
+              "encodings": ["x"],
+              "zoom": "view:wheel![event.molplotZoomX || event.shiftKey]"
+            },
+            "bind": "scales"
+          },
+          {
+            "name": "zoomY",
+            "select": {
+              "type": "interval",
+              "encodings": ["y"],
+              "zoom": "view:wheel![event.molplotZoomY || event.shiftKey]"
+            },
+            "bind": "scales"
+          }
+        ],
+        "mark": {
+          "type": "line",
+          "interpolate": "linear",
+          "clip": true,
+          "strokeWidth": 1,
+          "opacity": 1
+        },
+        "encoding": {
+          "color": {
+            "field": "key",
+            "type": "nominal",
+            "scale": {
+              "domain": ["A", "B"],
+              "range": ["#0c5da5", "#00b945"]
+            },
+            "legend": {
+              "title": null,
+              "symbolOpacity": 1
+            }
+          },
+          "detail": {
+            "field": "s",
+            "type": "nominal"
+          }
+        }
+      },
+      {
+        "transform": [
+          {
+            "filter": {
+              "field": "key",
+              "oneOf": []
+            }
+          }
+        ],
+        "mark": {
+          "type": "point",
+          "filled": true,
+          "size": 36,
+          "clip": true
+        },
+        "encoding": {
+          "color": {
+            "field": "key",
+            "type": "nominal",
+            "scale": {
+              "domain": ["A", "B"],
+              "range": ["#0c5da5", "#00b945"]
+            },
+            "legend": {
+              "title": null,
+              "symbolOpacity": 1
+            }
+          }
+        }
+      },
+      {
+        "mark": {
+          "type": "point",
+          "opacity": 0,
+          "size": 160,
+          "clip": true
+        },
+        "encoding": {
+          "color": {
+            "field": "key",
+            "type": "nominal",
+            "scale": {
+              "domain": ["A", "B"],
+              "range": ["#0c5da5", "#00b945"]
+            },
+            "legend": {
+              "title": null,
+              "symbolOpacity": 1
+            }
+          },
+          "tooltip": [
+            {
+              "field": "key",
+              "type": "nominal",
+              "title": "series"
+            },
+            {
+              "field": "x",
+              "type": "quantitative",
+              "format": ".4g"
+            },
+            {
+              "field": "y",
+              "type": "quantitative",
+              "format": ".4g"
+            }
+          ]
+        }
+      }
+    ]
+  },
+  "scatter_axes_options": {
+    "$schema": "https://vega.github.io/schema/vega-lite/v6.json",
+    "config": {
+      "background": "transparent",
+      "font": "Times New Roman, Times, Nimbus Roman, STIXGeneral, Noto Sans CJK SC, Droid Sans Fallback, serif",
+      "padding": {
+        "left": 7,
+        "right": 7,
+        "top": 7,
+        "bottom": 7
+      },
+      "axis": {
+        "labelColor": "#000000",
+        "titleColor": "#000000",
+        "tickColor": "#000000",
+        "domainColor": "#000000",
+        "gridColor": "#cccccc",
+        "gridWidth": 0.5,
+        "labelFontSize": 8,
+        "titleFontSize": 9,
+        "labelFont": "Times New Roman, Times, Nimbus Roman, STIXGeneral, Noto Sans CJK SC, Droid Sans Fallback, serif",
+        "titleFont": "Times New Roman, Times, Nimbus Roman, STIXGeneral, Noto Sans CJK SC, Droid Sans Fallback, serif",
+        "titleFontStyle": "normal",
+        "labelFontStyle": "normal",
+        "titlePadding": 7,
+        "labelPadding": 4,
+        "grid": true,
+        "tickSize": 4,
+        "labelLimit": 200,
+        "titleLimit": 240,
+        "labelOverlap": true,
+        "labelFlush": true,
+        "labelAngle": 0
+      },
+      "legend": {
+        "labelColor": "#000000",
+        "titleColor": "#000000",
+        "labelFontSize": 8,
+        "titleFontSize": 8,
+        "labelFont": "Times New Roman, Times, Nimbus Roman, STIXGeneral, Noto Sans CJK SC, Droid Sans Fallback, serif",
+        "titleFont": "Times New Roman, Times, Nimbus Roman, STIXGeneral, Noto Sans CJK SC, Droid Sans Fallback, serif",
+        "symbolType": "circle",
+        "titleLimit": 160,
+        "labelLimit": 140,
+        "padding": 3,
+        "offset": 4,
+        "rowPadding": 2,
+        "columnPadding": 6,
+        "symbolSize": 40
+      },
+      "title": {
+        "color": "#000000",
+        "fontSize": 10,
+        "font": "Times New Roman, Times, Nimbus Roman, STIXGeneral, Noto Sans CJK SC, Droid Sans Fallback, serif",
+        "fontWeight": 600,
+        "fontStyle": "normal"
+      },
+      "text": {
+        "font": "Times New Roman, Times, Nimbus Roman, STIXGeneral, Noto Sans CJK SC, Droid Sans Fallback, serif",
+        "fontSize": 9,
+        "color": "#000000",
+        "fontStyle": "normal"
+      },
+      "view": {
+        "stroke": null,
+        "continuousWidth": 320,
+        "continuousHeight": 200
+      },
+      "line": {
+        "strokeWidth": 1
+      },
+      "point": {
+        "size": 9
+      },
+      "bar": {},
+      "range": {
+        "category": [
+          "#0c5da5",
+          "#00b945",
+          "#ff9500",
+          "#ff2c00",
+          "#845b97",
+          "#474747",
+          "#9e9e9e"
+        ],
+        "ramp": {
+          "scheme": "viridis"
+        },
+        "diverging": {
+          "scheme": "RdBu"
+        }
+      }
+    },
+    "width": "container",
+    "height": 300,
+    "autosize": {
+      "type": "fit",
+      "contains": "padding"
+    },
+    "layer": [
+      {
+        "params": [
+          {
+            "name": "zoomX",
+            "select": {
+              "type": "interval",
+              "encodings": ["x"],
+              "zoom": "view:wheel![event.molplotZoomX || event.shiftKey]"
+            },
+            "bind": "scales"
+          },
+          {
+            "name": "zoomY",
+            "select": {
+              "type": "interval",
+              "encodings": ["y"],
+              "zoom": "view:wheel![event.molplotZoomY || event.shiftKey]"
+            },
+            "bind": "scales"
+          }
+        ],
+        "data": {
+          "name": "table",
+          "values": [
+            {
+              "i": 0,
+              "x": 1,
+              "y": 3
+            },
+            {
+              "i": 1,
+              "x": 10,
+              "y": 1
+            },
+            {
+              "i": 2,
+              "x": 100,
+              "y": 2
+            }
+          ]
+        },
+        "mark": {
+          "type": "point",
+          "filled": true,
+          "size": 0,
+          "clip": true,
+          "color": "#123456"
+        },
+        "encoding": {
+          "x": {
+            "field": "x",
+            "type": "quantitative",
+            "axis": {
+              "title": "x",
+              "format": "~s",
+              "tickCount": 3,
+              "grid": true
+            },
+            "scale": {
+              "type": "log",
+              "zero": false,
+              "nice": true
+            }
+          },
+          "y": {
+            "field": "y",
+            "type": "quantitative",
+            "axis": {
+              "title": "y",
+              "grid": true
+            },
+            "scale": {
+              "type": "linear",
+              "domain": [0, 4],
+              "zero": true,
+              "nice": false
+            }
+          },
+          "tooltip": [
+            {
+              "field": "x",
+              "type": "quantitative",
+              "format": ".4g"
+            },
+            {
+              "field": "y",
+              "type": "quantitative",
+              "format": ".4g"
+            }
+          ]
+        }
+      },
+      {
+        "data": {
+          "name": "highlight"
+        },
+        "mark": {
+          "type": "point",
+          "filled": false,
+          "size": 0,
+          "stroke": "#000000",
+          "strokeWidth": 2,
+          "clip": true
+        },
+        "encoding": {
+          "x": {
+            "field": "x",
+            "type": "quantitative"
+          },
+          "y": {
+            "field": "y",
+            "type": "quantitative"
+          }
+        }
+      }
+    ]
+  },
+  "scatter_colorscale_err": {
+    "$schema": "https://vega.github.io/schema/vega-lite/v6.json",
+    "config": {
+      "background": "transparent",
+      "font": "Times New Roman, Times, Nimbus Roman, STIXGeneral, Noto Sans CJK SC, Droid Sans Fallback, serif",
+      "padding": {
+        "left": 7,
+        "right": 7,
+        "top": 7,
+        "bottom": 7
+      },
+      "axis": {
+        "labelColor": "#e5e5e5",
+        "titleColor": "#e5e5e5",
+        "tickColor": "#e5e5e5",
+        "domainColor": "#e5e5e5",
+        "gridColor": "#444444",
+        "gridWidth": 0.5,
+        "labelFontSize": 9,
+        "titleFontSize": 10,
+        "labelFont": "Times New Roman, Times, Nimbus Roman, STIXGeneral, Noto Sans CJK SC, Droid Sans Fallback, serif",
+        "titleFont": "Times New Roman, Times, Nimbus Roman, STIXGeneral, Noto Sans CJK SC, Droid Sans Fallback, serif",
+        "titleFontStyle": "normal",
+        "labelFontStyle": "normal",
+        "titlePadding": 7,
+        "labelPadding": 4,
+        "grid": true,
+        "tickSize": 4,
+        "labelLimit": 200,
+        "titleLimit": 240,
+        "labelOverlap": true,
+        "labelFlush": true,
+        "labelAngle": 0
+      },
+      "legend": {
+        "labelColor": "#e5e5e5",
+        "titleColor": "#e5e5e5",
+        "labelFontSize": 9,
+        "titleFontSize": 9,
+        "labelFont": "Times New Roman, Times, Nimbus Roman, STIXGeneral, Noto Sans CJK SC, Droid Sans Fallback, serif",
+        "titleFont": "Times New Roman, Times, Nimbus Roman, STIXGeneral, Noto Sans CJK SC, Droid Sans Fallback, serif",
+        "symbolType": "circle",
+        "titleLimit": 160,
+        "labelLimit": 140,
+        "padding": 3,
+        "offset": 4,
+        "rowPadding": 2,
+        "columnPadding": 6,
+        "symbolSize": 40
+      },
+      "title": {
+        "color": "#e5e5e5",
+        "fontSize": 12,
+        "font": "Times New Roman, Times, Nimbus Roman, STIXGeneral, Noto Sans CJK SC, Droid Sans Fallback, serif",
+        "fontWeight": 600,
+        "fontStyle": "normal"
+      },
+      "text": {
+        "font": "Times New Roman, Times, Nimbus Roman, STIXGeneral, Noto Sans CJK SC, Droid Sans Fallback, serif",
+        "fontSize": 10,
+        "color": "#e5e5e5",
+        "fontStyle": "normal"
+      },
+      "view": {
+        "stroke": null,
+        "continuousWidth": 320,
+        "continuousHeight": 200
+      },
+      "line": {
+        "strokeWidth": 1
+      },
+      "point": {
+        "size": 36
+      },
+      "bar": {},
+      "range": {
+        "category": [
+          "#0c5da5",
+          "#00b945",
+          "#ff9500",
+          "#ff2c00",
+          "#845b97",
+          "#474747",
+          "#9e9e9e"
+        ],
+        "ramp": {
+          "scheme": "viridis"
+        },
+        "diverging": {
+          "scheme": "RdBu"
+        }
+      }
+    },
+    "width": "container",
+    "height": 300,
+    "autosize": {
+      "type": "fit",
+      "contains": "padding"
+    },
+    "data": {
+      "name": "table",
+      "values": [
+        {
+          "i": 0,
+          "x": 1,
+          "y": 3,
+          "c": 1,
+          "xerrLow": 0.9,
+          "xerrHigh": 1.1,
+          "yerrLow": 2,
+          "yerrHigh": 4
+        },
+        {
+          "i": 1,
+          "x": 2,
+          "y": 1,
+          "c": 2,
+          "xerrLow": 1.9,
+          "xerrHigh": 2.1,
+          "yerrLow": 0,
+          "yerrHigh": 2
+        },
+        {
+          "i": 2,
+          "x": 3,
+          "y": 2,
+          "c": 3,
+          "xerrLow": 2.8,
+          "xerrHigh": 3.2,
+          "yerrLow": 1,
+          "yerrHigh": 3
+        }
+      ]
+    },
+    "encoding": {
+      "x": {
+        "field": "x",
+        "type": "quantitative",
+        "axis": {
+          "title": null,
+          "grid": true
+        },
+        "scale": {
+          "type": "linear",
+          "zero": false,
+          "nice": true
+        }
+      },
+      "y": {
+        "field": "y",
+        "type": "quantitative",
+        "axis": {
+          "title": null,
+          "grid": true
+        },
+        "scale": {
+          "type": "linear",
+          "zero": false,
+          "nice": true
+        }
+      },
+      "color": {
+        "field": "c",
+        "type": "quantitative",
+        "scale": {
+          "scheme": "viridis"
+        },
+        "legend": {}
+      },
+      "tooltip": [
+        {
+          "field": "x",
+          "type": "quantitative",
+          "format": ".4g"
+        },
+        {
+          "field": "y",
+          "type": "quantitative",
+          "format": ".4g"
+        }
+      ]
+    },
+    "layer": [
+      {
+        "transform": [
+          {
+            "filter": {
+              "field": "xerrLow",
+              "valid": true
+            }
+          }
+        ],
+        "mark": {
+          "type": "rule",
+          "clip": true
+        },
+        "encoding": {
+          "x": {
+            "field": "xerrLow",
+            "type": "quantitative",
+            "stack": null
+          },
+          "x2": {
+            "field": "xerrHigh"
+          },
+          "color": {
+            "field": "c",
+            "type": "quantitative",
+            "scale": {
+              "scheme": "viridis"
+            },
+            "legend": {}
+          }
+        }
+      },
+      {
+        "transform": [
+          {
+            "filter": {
+              "field": "yerrLow",
+              "valid": true
+            }
+          }
+        ],
+        "mark": {
+          "type": "rule",
+          "clip": true
+        },
+        "encoding": {
+          "y": {
+            "field": "yerrLow",
+            "type": "quantitative",
+            "stack": null
+          },
+          "y2": {
+            "field": "yerrHigh"
+          },
+          "color": {
+            "field": "c",
+            "type": "quantitative",
+            "scale": {
+              "scheme": "viridis"
+            },
+            "legend": {}
+          }
+        }
+      },
+      {
+        "params": [
+          {
+            "name": "zoomX",
+            "select": {
+              "type": "interval",
+              "encodings": ["x"],
+              "zoom": "view:wheel![event.molplotZoomX || event.shiftKey]"
+            },
+            "bind": "scales"
+          },
+          {
+            "name": "zoomY",
+            "select": {
+              "type": "interval",
+              "encodings": ["y"],
+              "zoom": "view:wheel![event.molplotZoomY || event.shiftKey]"
+            },
+            "bind": "scales"
+          }
+        ],
+        "mark": {
+          "type": "point",
+          "filled": true,
+          "size": 36,
+          "clip": true
+        }
+      },
+      {
+        "data": {
+          "name": "highlight"
+        },
+        "mark": {
+          "type": "point",
+          "filled": false,
+          "size": 144,
+          "stroke": "#f9fafb",
+          "strokeWidth": 2,
+          "clip": true
+        },
+        "encoding": {
+          "x": {
+            "field": "x",
+            "type": "quantitative"
+          },
+          "y": {
+            "field": "y",
+            "type": "quantitative"
+          }
+        }
+      }
+    ]
+  },
+  "bar_group": {
+    "$schema": "https://vega.github.io/schema/vega-lite/v6.json",
+    "config": {
+      "background": "transparent",
+      "font": "Times New Roman, Times, Nimbus Roman, STIXGeneral, Noto Sans CJK SC, Droid Sans Fallback, serif",
+      "padding": {
+        "left": 7,
+        "right": 7,
+        "top": 7,
+        "bottom": 7
+      },
+      "axis": {
+        "labelColor": "#000000",
+        "titleColor": "#000000",
+        "tickColor": "#000000",
+        "domainColor": "#000000",
+        "gridColor": "#cccccc",
+        "gridWidth": 0.5,
+        "labelFontSize": 9,
+        "titleFontSize": 10,
+        "labelFont": "Times New Roman, Times, Nimbus Roman, STIXGeneral, Noto Sans CJK SC, Droid Sans Fallback, serif",
+        "titleFont": "Times New Roman, Times, Nimbus Roman, STIXGeneral, Noto Sans CJK SC, Droid Sans Fallback, serif",
+        "titleFontStyle": "normal",
+        "labelFontStyle": "normal",
+        "titlePadding": 7,
+        "labelPadding": 4,
+        "grid": true,
+        "tickSize": 4,
+        "labelLimit": 200,
+        "titleLimit": 240,
+        "labelOverlap": true,
+        "labelFlush": true,
+        "labelAngle": 0
+      },
+      "legend": {
+        "labelColor": "#000000",
+        "titleColor": "#000000",
+        "labelFontSize": 9,
+        "titleFontSize": 9,
+        "labelFont": "Times New Roman, Times, Nimbus Roman, STIXGeneral, Noto Sans CJK SC, Droid Sans Fallback, serif",
+        "titleFont": "Times New Roman, Times, Nimbus Roman, STIXGeneral, Noto Sans CJK SC, Droid Sans Fallback, serif",
+        "symbolType": "circle",
+        "titleLimit": 160,
+        "labelLimit": 140,
+        "padding": 3,
+        "offset": 4,
+        "rowPadding": 2,
+        "columnPadding": 6,
+        "symbolSize": 40
+      },
+      "title": {
+        "color": "#000000",
+        "fontSize": 12,
+        "font": "Times New Roman, Times, Nimbus Roman, STIXGeneral, Noto Sans CJK SC, Droid Sans Fallback, serif",
+        "fontWeight": 600,
+        "fontStyle": "normal"
+      },
+      "text": {
+        "font": "Times New Roman, Times, Nimbus Roman, STIXGeneral, Noto Sans CJK SC, Droid Sans Fallback, serif",
+        "fontSize": 10,
+        "color": "#000000",
+        "fontStyle": "normal"
+      },
+      "view": {
+        "stroke": null,
+        "continuousWidth": 320,
+        "continuousHeight": 200
+      },
+      "line": {
+        "strokeWidth": 1
+      },
+      "point": {
+        "size": 36
+      },
+      "bar": {},
+      "range": {
+        "category": [
+          "#0c5da5",
+          "#00b945",
+          "#ff9500",
+          "#ff2c00",
+          "#845b97",
+          "#474747",
+          "#9e9e9e"
+        ],
+        "ramp": {
+          "scheme": "viridis"
+        },
+        "diverging": {
+          "scheme": "RdBu"
+        }
+      }
+    },
+    "width": "container",
+    "height": 300,
+    "autosize": {
+      "type": "fit",
+      "contains": "padding"
+    },
+    "layer": [
+      {
+        "params": [
+          {
+            "name": "zoomY",
+            "select": {
+              "type": "interval",
+              "encodings": ["y"],
+              "zoom": "view:wheel![event.molplotZoomY || event.shiftKey]"
+            },
+            "bind": "scales"
+          }
+        ],
+        "data": {
+          "name": "table",
+          "values": [
+            {
+              "s": "A",
+              "key": "A",
+              "i": 0,
+              "cat": "Cu",
+              "val": 1
+            },
+            {
+              "s": "A",
+              "key": "A",
+              "i": 1,
+              "cat": "Ag",
+              "val": 2
+            },
+            {
+              "s": "A",
+              "key": "A",
+              "i": 2,
+              "cat": "Au",
+              "val": 3
+            },
+            {
+              "s": "B",
+              "key": "bee",
+              "i": 0,
+              "cat": "Cu",
+              "val": 3
+            },
+            {
+              "s": "B",
+              "key": "bee",
+              "i": 1,
+              "cat": "Ag",
+              "val": -1
+            },
+            {
+              "s": "B",
+              "key": "bee",
+              "i": 2,
+              "cat": "Au",
+              "val": 1
+            }
+          ]
+        },
+        "mark": {
+          "type": "bar",
+          "clip": true
+        },
+        "encoding": {
+          "x": {
+            "field": "cat",
+            "type": "nominal",
+            "sort": null,
+            "axis": {
+              "title": null,
+              "grid": true
+            },
+            "scale": {
+              "paddingInner": 0.2
+            }
+          },
+          "y": {
+            "field": "val",
+            "type": "quantitative",
+            "axis": {
+              "title": null,
+              "grid": true
+            },
+            "stack": null
+          },
+          "color": {
+            "field": "key",
+            "type": "nominal",
+            "scale": {
+              "domain": ["A", "bee"],
+              "range": ["#0c5da5", "#00ff00"]
+            },
+            "legend": {
+              "title": null
+            }
+          },
+          "xOffset": {
+            "field": "key"
+          },
+          "tooltip": [
+            {
+              "field": "cat",
+              "type": "nominal"
+            },
+            {
+              "field": "val",
+              "type": "quantitative",
+              "format": ".4g"
+            },
+            {
+              "field": "key",
+              "type": "nominal",
+              "title": "series"
+            }
+          ]
+        }
+      }
+    ]
+  },
+  "bar_stack_line": {
+    "$schema": "https://vega.github.io/schema/vega-lite/v6.json",
+    "config": {
+      "background": "transparent",
+      "font": "Times New Roman, Times, Nimbus Roman, STIXGeneral, Noto Sans CJK SC, Droid Sans Fallback, serif",
+      "padding": {
+        "left": 7,
+        "right": 7,
+        "top": 7,
+        "bottom": 7
+      },
+      "axis": {
+        "labelColor": "#e5e5e5",
+        "titleColor": "#e5e5e5",
+        "tickColor": "#e5e5e5",
+        "domainColor": "#e5e5e5",
+        "gridColor": "#444444",
+        "gridWidth": 0.5,
+        "labelFontSize": 8,
+        "titleFontSize": 9,
+        "labelFont": "Times New Roman, Times, Nimbus Roman, STIXGeneral, Noto Sans CJK SC, Droid Sans Fallback, serif",
+        "titleFont": "Times New Roman, Times, Nimbus Roman, STIXGeneral, Noto Sans CJK SC, Droid Sans Fallback, serif",
+        "titleFontStyle": "normal",
+        "labelFontStyle": "normal",
+        "titlePadding": 7,
+        "labelPadding": 4,
+        "grid": true,
+        "tickSize": 4,
+        "labelLimit": 200,
+        "titleLimit": 240,
+        "labelOverlap": true,
+        "labelFlush": true,
+        "labelAngle": 0
+      },
+      "legend": {
+        "labelColor": "#e5e5e5",
+        "titleColor": "#e5e5e5",
+        "labelFontSize": 8,
+        "titleFontSize": 8,
+        "labelFont": "Times New Roman, Times, Nimbus Roman, STIXGeneral, Noto Sans CJK SC, Droid Sans Fallback, serif",
+        "titleFont": "Times New Roman, Times, Nimbus Roman, STIXGeneral, Noto Sans CJK SC, Droid Sans Fallback, serif",
+        "symbolType": "circle",
+        "titleLimit": 160,
+        "labelLimit": 140,
+        "padding": 3,
+        "offset": 4,
+        "rowPadding": 2,
+        "columnPadding": 6,
+        "symbolSize": 40
+      },
+      "title": {
+        "color": "#e5e5e5",
+        "fontSize": 10,
+        "font": "Times New Roman, Times, Nimbus Roman, STIXGeneral, Noto Sans CJK SC, Droid Sans Fallback, serif",
+        "fontWeight": 600,
+        "fontStyle": "normal"
+      },
+      "text": {
+        "font": "Times New Roman, Times, Nimbus Roman, STIXGeneral, Noto Sans CJK SC, Droid Sans Fallback, serif",
+        "fontSize": 9,
+        "color": "#e5e5e5",
+        "fontStyle": "normal"
+      },
+      "view": {
+        "stroke": null,
+        "continuousWidth": 320,
+        "continuousHeight": 200
+      },
+      "line": {
+        "strokeWidth": 1
+      },
+      "point": {
+        "size": 9
+      },
+      "bar": {},
+      "range": {
+        "category": [
+          "#0c5da5",
+          "#00b945",
+          "#ff9500",
+          "#ff2c00",
+          "#845b97",
+          "#474747",
+          "#9e9e9e"
+        ],
+        "ramp": {
+          "scheme": "viridis"
+        },
+        "diverging": {
+          "scheme": "RdBu"
+        }
+      }
+    },
+    "width": "container",
+    "height": 300,
+    "autosize": {
+      "type": "fit",
+      "contains": "padding"
+    },
+    "layer": [
+      {
+        "params": [
+          {
+            "name": "zoomY",
+            "select": {
+              "type": "interval",
+              "encodings": ["y"],
+              "zoom": "view:wheel![event.molplotZoomY || event.shiftKey]"
+            },
+            "bind": "scales"
+          }
+        ],
+        "data": {
+          "name": "table",
+          "values": [
+            {
+              "s": "A",
+              "key": "A",
+              "i": 0,
+              "cat": "Cu",
+              "val": 1,
+              "o": 0
+            },
+            {
+              "s": "A",
+              "key": "A",
+              "i": 1,
+              "cat": "Ag",
+              "val": 2,
+              "o": 0
+            },
+            {
+              "s": "A",
+              "key": "A",
+              "i": 2,
+              "cat": "Au",
+              "val": 3,
+              "o": 0
+            },
+            {
+              "s": "B",
+              "key": "bee",
+              "i": 0,
+              "cat": "Cu",
+              "val": 3,
+              "o": 1
+            },
+            {
+              "s": "B",
+              "key": "bee",
+              "i": 1,
+              "cat": "Ag",
+              "val": -1,
+              "o": 1
+            },
+            {
+              "s": "B",
+              "key": "bee",
+              "i": 2,
+              "cat": "Au",
+              "val": 1,
+              "o": 1
+            }
+          ]
+        },
+        "mark": {
+          "type": "bar",
+          "clip": true
+        },
+        "encoding": {
+          "x": {
+            "field": "cat",
+            "type": "nominal",
+            "sort": null,
+            "axis": {
+              "title": "metal",
+              "grid": true
+            },
+            "scale": {
+              "paddingInner": 0.2
+            }
+          },
+          "y": {
+            "field": "val",
+            "type": "quantitative",
+            "axis": {
+              "title": "E",
+              "format": ".2f",
+              "tickCount": 5,
+              "grid": true
+            },
+            "stack": true
+          },
+          "color": {
+            "field": "key",
+            "type": "nominal",
+            "scale": {
+              "domain": ["A", "bee", "T"],
+              "range": ["#0c5da5", "#00ff00", "#ff9500"]
+            },
+            "legend": null
+          },
+          "order": {
+            "field": "o",
+            "type": "quantitative"
+          },
+          "tooltip": [
+            {
+              "field": "cat",
+              "type": "nominal"
+            },
+            {
+              "field": "val",
+              "type": "quantitative",
+              "format": ".4g"
+            },
+            {
+              "field": "key",
+              "type": "nominal",
+              "title": "series"
+            }
+          ]
+        }
+      },
+      {
+        "data": {
+          "name": "line",
+          "values": [
+            {
+              "s": "T",
+              "key": "T",
+              "i": 0,
+              "cat": "Cu",
+              "val": 4
+            },
+            {
+              "s": "T",
+              "key": "T",
+              "i": 1,
+              "cat": "Ag",
+              "val": 1
+            },
+            {
+              "s": "T",
+              "key": "T",
+              "i": 2,
+              "cat": "Au",
+              "val": 4
+            }
+          ]
+        },
+        "mark": {
+          "type": "line",
+          "point": true,
+          "strokeWidth": 2,
+          "clip": true
+        },
+        "encoding": {
+          "x": {
+            "field": "cat",
+            "type": "nominal"
+          },
+          "y": {
+            "field": "val",
+            "type": "quantitative"
+          },
+          "color": {
+            "field": "key",
+            "type": "nominal",
+            "scale": {
+              "domain": ["A", "bee", "T"],
+              "range": ["#0c5da5", "#00ff00", "#ff9500"]
+            },
+            "legend": null
+          },
+          "detail": {
+            "field": "key",
+            "type": "nominal"
+          }
+        }
+      }
+    ]
+  },
+  "bar_overlay_h_log": {
+    "$schema": "https://vega.github.io/schema/vega-lite/v6.json",
+    "config": {
+      "background": "transparent",
+      "font": "Times New Roman, Times, Nimbus Roman, STIXGeneral, Noto Sans CJK SC, Droid Sans Fallback, serif",
+      "padding": {
+        "left": 7,
+        "right": 7,
+        "top": 7,
+        "bottom": 7
+      },
+      "axis": {
+        "labelColor": "#000000",
+        "titleColor": "#000000",
+        "tickColor": "#000000",
+        "domainColor": "#000000",
+        "gridColor": "#cccccc",
+        "gridWidth": 0.5,
+        "labelFontSize": 9,
+        "titleFontSize": 10,
+        "labelFont": "Times New Roman, Times, Nimbus Roman, STIXGeneral, Noto Sans CJK SC, Droid Sans Fallback, serif",
+        "titleFont": "Times New Roman, Times, Nimbus Roman, STIXGeneral, Noto Sans CJK SC, Droid Sans Fallback, serif",
+        "titleFontStyle": "normal",
+        "labelFontStyle": "normal",
+        "titlePadding": 7,
+        "labelPadding": 4,
+        "grid": true,
+        "tickSize": 4,
+        "labelLimit": 200,
+        "titleLimit": 240,
+        "labelOverlap": true,
+        "labelFlush": true,
+        "labelAngle": 0
+      },
+      "legend": {
+        "labelColor": "#000000",
+        "titleColor": "#000000",
+        "labelFontSize": 9,
+        "titleFontSize": 9,
+        "labelFont": "Times New Roman, Times, Nimbus Roman, STIXGeneral, Noto Sans CJK SC, Droid Sans Fallback, serif",
+        "titleFont": "Times New Roman, Times, Nimbus Roman, STIXGeneral, Noto Sans CJK SC, Droid Sans Fallback, serif",
+        "symbolType": "circle",
+        "titleLimit": 160,
+        "labelLimit": 140,
+        "padding": 3,
+        "offset": 4,
+        "rowPadding": 2,
+        "columnPadding": 6,
+        "symbolSize": 40
+      },
+      "title": {
+        "color": "#000000",
+        "fontSize": 12,
+        "font": "Times New Roman, Times, Nimbus Roman, STIXGeneral, Noto Sans CJK SC, Droid Sans Fallback, serif",
+        "fontWeight": 600,
+        "fontStyle": "normal"
+      },
+      "text": {
+        "font": "Times New Roman, Times, Nimbus Roman, STIXGeneral, Noto Sans CJK SC, Droid Sans Fallback, serif",
+        "fontSize": 10,
+        "color": "#000000",
+        "fontStyle": "normal"
+      },
+      "view": {
+        "stroke": null,
+        "continuousWidth": 320,
+        "continuousHeight": 200
+      },
+      "line": {
+        "strokeWidth": 1
+      },
+      "point": {
+        "size": 36
+      },
+      "bar": {},
+      "range": {
+        "category": [
+          "#0c5da5",
+          "#00b945",
+          "#ff9500",
+          "#ff2c00",
+          "#845b97",
+          "#474747",
+          "#9e9e9e"
+        ],
+        "ramp": {
+          "scheme": "viridis"
+        },
+        "diverging": {
+          "scheme": "RdBu"
+        }
+      }
+    },
+    "width": "container",
+    "height": 300,
+    "autosize": {
+      "type": "fit",
+      "contains": "padding"
+    },
+    "layer": [
+      {
+        "params": [
+          {
+            "name": "zoomX",
+            "select": {
+              "type": "interval",
+              "encodings": ["x"],
+              "zoom": "view:wheel![event.molplotZoomX || event.shiftKey]"
+            },
+            "bind": "scales"
+          }
+        ],
+        "data": {
+          "name": "table",
+          "values": [
+            {
+              "s": "A",
+              "key": "A",
+              "i": 0,
+              "cat": "Cu",
+              "val": 1
+            },
+            {
+              "s": "A",
+              "key": "A",
+              "i": 1,
+              "cat": "Ag",
+              "val": 2
+            },
+            {
+              "s": "A",
+              "key": "A",
+              "i": 2,
+              "cat": "Au",
+              "val": 3
+            }
+          ]
+        },
+        "mark": {
+          "type": "bar",
+          "clip": true
+        },
+        "encoding": {
+          "y": {
+            "field": "cat",
+            "type": "nominal",
+            "sort": null,
+            "axis": {
+              "title": "metal",
+              "grid": true
+            },
+            "scale": {
+              "paddingInner": 0.4
+            }
+          },
+          "x": {
+            "field": "val",
+            "type": "quantitative",
+            "axis": {
+              "title": "E",
+              "grid": true
+            },
+            "scale": {
+              "type": "log",
+              "zero": false,
+              "nice": true
+            },
+            "stack": null
+          },
+          "color": {
+            "field": "key",
+            "type": "nominal",
+            "scale": {
+              "domain": ["A"],
+              "range": ["#0c5da5"]
+            },
+            "legend": null
+          },
+          "opacity": {
+            "value": 0.65
+          },
+          "tooltip": [
+            {
+              "field": "cat",
+              "type": "nominal"
+            },
+            {
+              "field": "val",
+              "type": "quantitative",
+              "format": ".4g"
+            },
+            {
+              "field": "key",
+              "type": "nominal",
+              "title": "series"
+            }
+          ]
+        }
+      }
+    ]
+  },
+  "bar_ragged_text": {
+    "$schema": "https://vega.github.io/schema/vega-lite/v6.json",
+    "config": {
+      "background": "transparent",
+      "font": "Times New Roman, Times, Nimbus Roman, STIXGeneral, Noto Sans CJK SC, Droid Sans Fallback, serif",
+      "padding": {
+        "left": 7,
+        "right": 7,
+        "top": 7,
+        "bottom": 7
+      },
+      "axis": {
+        "labelColor": "#000000",
+        "titleColor": "#000000",
+        "tickColor": "#000000",
+        "domainColor": "#000000",
+        "gridColor": "#cccccc",
+        "gridWidth": 0.5,
+        "labelFontSize": 9,
+        "titleFontSize": 10,
+        "labelFont": "Times New Roman, Times, Nimbus Roman, STIXGeneral, Noto Sans CJK SC, Droid Sans Fallback, serif",
+        "titleFont": "Times New Roman, Times, Nimbus Roman, STIXGeneral, Noto Sans CJK SC, Droid Sans Fallback, serif",
+        "titleFontStyle": "normal",
+        "labelFontStyle": "normal",
+        "titlePadding": 7,
+        "labelPadding": 4,
+        "grid": true,
+        "tickSize": 4,
+        "labelLimit": 200,
+        "titleLimit": 240,
+        "labelOverlap": true,
+        "labelFlush": true,
+        "labelAngle": 0
+      },
+      "legend": {
+        "labelColor": "#000000",
+        "titleColor": "#000000",
+        "labelFontSize": 9,
+        "titleFontSize": 9,
+        "labelFont": "Times New Roman, Times, Nimbus Roman, STIXGeneral, Noto Sans CJK SC, Droid Sans Fallback, serif",
+        "titleFont": "Times New Roman, Times, Nimbus Roman, STIXGeneral, Noto Sans CJK SC, Droid Sans Fallback, serif",
+        "symbolType": "circle",
+        "titleLimit": 160,
+        "labelLimit": 140,
+        "padding": 3,
+        "offset": 4,
+        "rowPadding": 2,
+        "columnPadding": 6,
+        "symbolSize": 40
+      },
+      "title": {
+        "color": "#000000",
+        "fontSize": 12,
+        "font": "Times New Roman, Times, Nimbus Roman, STIXGeneral, Noto Sans CJK SC, Droid Sans Fallback, serif",
+        "fontWeight": 600,
+        "fontStyle": "normal"
+      },
+      "text": {
+        "font": "Times New Roman, Times, Nimbus Roman, STIXGeneral, Noto Sans CJK SC, Droid Sans Fallback, serif",
+        "fontSize": 10,
+        "color": "#000000",
+        "fontStyle": "normal"
+      },
+      "view": {
+        "stroke": null,
+        "continuousWidth": 320,
+        "continuousHeight": 200
+      },
+      "line": {
+        "strokeWidth": 1
+      },
+      "point": {
+        "size": 36
+      },
+      "bar": {},
+      "range": {
+        "category": [
+          "#0c5da5",
+          "#00b945",
+          "#ff9500",
+          "#ff2c00",
+          "#845b97",
+          "#474747",
+          "#9e9e9e"
+        ],
+        "ramp": {
+          "scheme": "viridis"
+        },
+        "diverging": {
+          "scheme": "RdBu"
+        }
+      }
+    },
+    "width": "container",
+    "height": 300,
+    "autosize": {
+      "type": "fit",
+      "contains": "padding"
+    },
+    "layer": [
+      {
+        "params": [
+          {
+            "name": "zoomY",
+            "select": {
+              "type": "interval",
+              "encodings": ["y"],
+              "zoom": "view:wheel![event.molplotZoomY || event.shiftKey]"
+            },
+            "bind": "scales"
+          }
+        ],
+        "data": {
+          "name": "table",
+          "values": [
+            {
+              "s": "A",
+              "key": "A",
+              "i": 0,
+              "cat": "Cu",
+              "val": 1,
+              "text": "one",
+              "customdata": {
+                "k": 1
+              }
+            },
+            {
+              "s": "A",
+              "key": "A",
+              "i": 1,
+              "cat": "Ag",
+              "val": 2
+            },
+            {
+              "s": "B",
+              "key": "B",
+              "i": 0,
+              "cat": "Cu",
+              "val": 1
+            },
+            {
+              "s": "B",
+              "key": "B",
+              "i": 1,
+              "cat": "Ag",
+              "val": 1
+            },
+            {
+              "s": "B",
+              "key": "B",
+              "i": 2,
+              "cat": "Au",
+              "val": 1
+            }
+          ]
+        },
+        "mark": {
+          "type": "bar",
+          "clip": true
+        },
+        "encoding": {
+          "x": {
+            "field": "cat",
+            "type": "nominal",
+            "sort": null,
+            "axis": {
+              "title": null,
+              "grid": true
+            },
+            "scale": {
+              "paddingInner": 0.2
+            }
+          },
+          "y": {
+            "field": "val",
+            "type": "quantitative",
+            "axis": {
+              "title": null,
+              "grid": true
+            },
+            "scale": {
+              "type": "linear",
+              "domain": [0, 5],
+              "zero": false,
+              "nice": false
+            },
+            "stack": null
+          },
+          "color": {
+            "field": "key",
+            "type": "nominal",
+            "scale": {
+              "domain": ["A", "B", "L"],
+              "range": ["#0c5da5", "#00b945", "#ff9500"]
+            },
+            "legend": null
+          },
+          "xOffset": {
+            "field": "key"
+          },
+          "tooltip": [
+            {
+              "field": "cat",
+              "type": "nominal"
+            },
+            {
+              "field": "val",
+              "type": "quantitative",
+              "format": ".4g"
+            },
+            {
+              "field": "key",
+              "type": "nominal",
+              "title": "series"
+            }
+          ]
+        }
+      },
+      {
+        "data": {
+          "name": "line",
+          "values": [
+            {
+              "s": "L",
+              "key": "L",
+              "i": 0,
+              "cat": "Cu",
+              "val": 2,
+              "customdata": "c"
+            }
+          ]
+        },
+        "mark": {
+          "type": "line",
+          "point": true,
+          "strokeWidth": 2,
+          "clip": true
+        },
+        "encoding": {
+          "x": {
+            "field": "cat",
+            "type": "nominal"
+          },
+          "y": {
+            "field": "val",
+            "type": "quantitative"
+          },
+          "color": {
+            "field": "key",
+            "type": "nominal",
+            "scale": {
+              "domain": ["A", "B", "L"],
+              "range": ["#0c5da5", "#00b945", "#ff9500"]
+            },
+            "legend": null
+          },
+          "detail": {
+            "field": "key",
+            "type": "nominal"
+          }
+        }
+      }
+    ]
+  },
+  "gantt_times": {
+    "$schema": "https://vega.github.io/schema/vega-lite/v6.json",
+    "config": {
+      "background": "transparent",
+      "font": "Times New Roman, Times, Nimbus Roman, STIXGeneral, Noto Sans CJK SC, Droid Sans Fallback, serif",
+      "padding": {
+        "left": 7,
+        "right": 7,
+        "top": 7,
+        "bottom": 7
+      },
+      "axis": {
+        "labelColor": "#e5e5e5",
+        "titleColor": "#e5e5e5",
+        "tickColor": "#e5e5e5",
+        "domainColor": "#e5e5e5",
+        "gridColor": "#444444",
+        "gridWidth": 0.5,
+        "labelFontSize": 8,
+        "titleFontSize": 9,
+        "labelFont": "Times New Roman, Times, Nimbus Roman, STIXGeneral, Noto Sans CJK SC, Droid Sans Fallback, serif",
+        "titleFont": "Times New Roman, Times, Nimbus Roman, STIXGeneral, Noto Sans CJK SC, Droid Sans Fallback, serif",
+        "titleFontStyle": "normal",
+        "labelFontStyle": "normal",
+        "titlePadding": 7,
+        "labelPadding": 4,
+        "grid": true,
+        "tickSize": 4,
+        "labelLimit": 200,
+        "titleLimit": 240,
+        "labelOverlap": true,
+        "labelFlush": true,
+        "labelAngle": 0
+      },
+      "legend": {
+        "labelColor": "#e5e5e5",
+        "titleColor": "#e5e5e5",
+        "labelFontSize": 8,
+        "titleFontSize": 8,
+        "labelFont": "Times New Roman, Times, Nimbus Roman, STIXGeneral, Noto Sans CJK SC, Droid Sans Fallback, serif",
+        "titleFont": "Times New Roman, Times, Nimbus Roman, STIXGeneral, Noto Sans CJK SC, Droid Sans Fallback, serif",
+        "symbolType": "circle",
+        "titleLimit": 160,
+        "labelLimit": 140,
+        "padding": 3,
+        "offset": 4,
+        "rowPadding": 2,
+        "columnPadding": 6,
+        "symbolSize": 40
+      },
+      "title": {
+        "color": "#e5e5e5",
+        "fontSize": 10,
+        "font": "Times New Roman, Times, Nimbus Roman, STIXGeneral, Noto Sans CJK SC, Droid Sans Fallback, serif",
+        "fontWeight": 600,
+        "fontStyle": "normal"
+      },
+      "text": {
+        "font": "Times New Roman, Times, Nimbus Roman, STIXGeneral, Noto Sans CJK SC, Droid Sans Fallback, serif",
+        "fontSize": 9,
+        "color": "#e5e5e5",
+        "fontStyle": "normal"
+      },
+      "view": {
+        "stroke": null,
+        "continuousWidth": 320,
+        "continuousHeight": 200
+      },
+      "line": {
+        "strokeWidth": 1
+      },
+      "point": {
+        "size": 9
+      },
+      "bar": {},
+      "range": {
+        "category": [
+          "#0c5da5",
+          "#00b945",
+          "#ff9500",
+          "#ff2c00",
+          "#845b97",
+          "#474747",
+          "#9e9e9e"
+        ],
+        "ramp": {
+          "scheme": "viridis"
+        },
+        "diverging": {
+          "scheme": "RdBu"
+        }
+      }
+    },
+    "width": "container",
+    "height": 160,
+    "autosize": {
+      "type": "fit",
+      "contains": "padding"
+    },
+    "data": {
+      "name": "table",
+      "values": [
+        {
+          "id": "t1",
+          "label": "job1",
+          "start": "2024-01-01T00:00:00Z",
+          "end": "2024-01-02T00:00:00Z",
+          "group": "done",
+          "groupLabel": "Done",
+          "customdata": null
+        },
+        {
+          "id": "t2",
+          "label": "job2",
+          "start": "2024-01-01T00:00:00.000Z",
+          "end": "2024-01-02T00:00:00.000Z",
+          "group": "run",
+          "groupLabel": "run",
+          "customdata": {
+            "a": 1
+          }
+        },
+        {
+          "id": "t3",
+          "label": "job1",
+          "start": "2024-01-03T06:30:00.000Z",
+          "end": "2024-01-04T12:00:00.250Z",
+          "group": "queued",
+          "groupLabel": "queued",
+          "customdata": null
+        }
+      ]
+    },
+    "params": [
+      {
+        "name": "zoomX",
+        "select": {
+          "type": "interval",
+          "encodings": ["x"],
+          "zoom": "view:wheel![event.molplotZoomX || event.shiftKey]"
+        },
+        "bind": "scales"
+      }
+    ],
+    "mark": {
+      "type": "bar",
+      "cornerRadius": 2,
+      "clip": true
+    },
+    "encoding": {
+      "x": {
+        "field": "start",
+        "type": "temporal",
+        "axis": {
+          "title": "time",
+          "format": "%b %d",
+          "tickCount": 4,
+          "grid": true
+        },
+        "title": null
+      },
+      "x2": {
+        "field": "end"
+      },
+      "y": {
+        "field": "label",
+        "type": "nominal",
+        "sort": ["job1", "job2"],
+        "scale": {
+          "paddingInner": 0.3571428571428571
+        },
+        "axis": {
+          "title": null
+        }
+      },
+      "color": {
+        "field": "groupLabel",
+        "type": "nominal",
+        "scale": {
+          "domain": ["run", "Done", "queued"],
+          "range": ["#0000aa", "#00aa00", "#a3a3a3"]
+        },
+        "legend": {
+          "title": null,
+          "orient": "bottom"
+        }
+      },
+      "opacity": {
+        "field": "group",
+        "type": "ordinal",
+        "scale": {
+          "domain": ["run", "done", "queued"],
+          "range": [1, 1, 0.4]
+        },
+        "legend": null
+      },
+      "tooltip": [
+        {
+          "field": "label",
+          "type": "nominal"
+        },
+        {
+          "field": "start",
+          "type": "temporal"
+        },
+        {
+          "field": "end",
+          "type": "temporal"
+        },
+        {
+          "field": "groupLabel",
+          "type": "nominal",
+          "title": "status"
+        }
+      ]
+    }
+  },
+  "interval_log": {
+    "$schema": "https://vega.github.io/schema/vega-lite/v6.json",
+    "config": {
+      "background": "transparent",
+      "font": "Times New Roman, Times, Nimbus Roman, STIXGeneral, Noto Sans CJK SC, Droid Sans Fallback, serif",
+      "padding": {
+        "left": 7,
+        "right": 7,
+        "top": 7,
+        "bottom": 7
+      },
+      "axis": {
+        "labelColor": "#000000",
+        "titleColor": "#000000",
+        "tickColor": "#000000",
+        "domainColor": "#000000",
+        "gridColor": "#cccccc",
+        "gridWidth": 0.5,
+        "labelFontSize": 8,
+        "titleFontSize": 9,
+        "labelFont": "Times New Roman, Times, Nimbus Roman, STIXGeneral, Noto Sans CJK SC, Droid Sans Fallback, serif",
+        "titleFont": "Times New Roman, Times, Nimbus Roman, STIXGeneral, Noto Sans CJK SC, Droid Sans Fallback, serif",
+        "titleFontStyle": "normal",
+        "labelFontStyle": "normal",
+        "titlePadding": 7,
+        "labelPadding": 4,
+        "grid": true,
+        "tickSize": 4,
+        "labelLimit": 200,
+        "titleLimit": 240,
+        "labelOverlap": true,
+        "labelFlush": true,
+        "labelAngle": 0
+      },
+      "legend": {
+        "labelColor": "#000000",
+        "titleColor": "#000000",
+        "labelFontSize": 8,
+        "titleFontSize": 8,
+        "labelFont": "Times New Roman, Times, Nimbus Roman, STIXGeneral, Noto Sans CJK SC, Droid Sans Fallback, serif",
+        "titleFont": "Times New Roman, Times, Nimbus Roman, STIXGeneral, Noto Sans CJK SC, Droid Sans Fallback, serif",
+        "symbolType": "circle",
+        "titleLimit": 160,
+        "labelLimit": 140,
+        "padding": 3,
+        "offset": 4,
+        "rowPadding": 2,
+        "columnPadding": 6,
+        "symbolSize": 40
+      },
+      "title": {
+        "color": "#000000",
+        "fontSize": 10,
+        "font": "Times New Roman, Times, Nimbus Roman, STIXGeneral, Noto Sans CJK SC, Droid Sans Fallback, serif",
+        "fontWeight": 600,
+        "fontStyle": "normal"
+      },
+      "text": {
+        "font": "Times New Roman, Times, Nimbus Roman, STIXGeneral, Noto Sans CJK SC, Droid Sans Fallback, serif",
+        "fontSize": 9,
+        "color": "#000000",
+        "fontStyle": "normal"
+      },
+      "view": {
+        "stroke": null,
+        "continuousWidth": 320,
+        "continuousHeight": 200
+      },
+      "line": {
+        "strokeWidth": 1
+      },
+      "point": {
+        "size": 9
+      },
+      "bar": {},
+      "range": {
+        "category": [
+          "#0c5da5",
+          "#00b945",
+          "#ff9500",
+          "#ff2c00",
+          "#845b97",
+          "#474747",
+          "#9e9e9e"
+        ],
+        "ramp": {
+          "scheme": "viridis"
+        },
+        "diverging": {
+          "scheme": "RdBu"
+        }
+      }
+    },
+    "width": "container",
+    "height": 300,
+    "autosize": {
+      "type": "fit",
+      "contains": "padding"
+    },
+    "data": {
+      "values": [
+        {
+          "cat": "C",
+          "key": "A",
+          "val": 1,
+          "low": 0.5,
+          "high": 1.5,
+          "left": false
+        },
+        {
+          "cat": "A",
+          "key": "A",
+          "val": 20,
+          "low": 15,
+          "high": 25,
+          "left": false
+        },
+        {
+          "cat": "C",
+          "key": "B",
+          "val": 3,
+          "low": 2,
+          "high": 4,
+          "left": false
+        },
+        {
+          "cat": "A",
+          "key": "B",
+          "val": 40,
+          "low": 39,
+          "high": 41,
+          "left": false
+        }
+      ]
+    },
+    "encoding": {
+      "y": {
+        "field": "cat",
+        "type": "nominal",
+        "sort": ["C", "A"],
+        "axis": {
+          "title": "case",
+          "grid": true
+        },
+        "scale": {
+          "paddingInner": 0.3,
+          "domain": ["C", "A"]
+        }
+      },
+      "yOffset": {
+        "field": "key",
+        "type": "nominal",
+        "sort": ["A", "B"]
+      },
+      "color": {
+        "field": "key",
+        "type": "nominal",
+        "scale": {
+          "domain": ["A", "B"],
+          "range": ["#0c5da5", "#00b945"]
+        },
+        "legend": {
+          "title": null,
+          "orient": "bottom"
+        }
+      }
+    },
+    "layer": [
+      {
+        "mark": {
+          "type": "rule"
+        },
+        "encoding": {
+          "x": {
+            "type": "quantitative",
+            "axis": {
+              "title": "k",
+              "format": "~g",
+              "tickCount": 3,
+              "grid": true
+            },
+            "scale": {
+              "type": "log",
+              "zero": false,
+              "nice": true
+            },
+            "field": "low"
+          },
+          "x2": {
+            "field": "high"
+          }
+        }
+      },
+      {
+        "mark": {
+          "type": "point",
+          "filled": true,
+          "size": 9
+        },
+        "encoding": {
+          "x": {
+            "type": "quantitative",
+            "axis": {
+              "title": "k",
+              "format": "~g",
+              "tickCount": 3,
+              "grid": true
+            },
+            "scale": {
+              "type": "log",
+              "zero": false,
+              "nice": true
+            },
+            "field": "val"
+          }
+        }
+      },
+      {
+        "transform": [
+          {
+            "filter": {
+              "field": "left",
+              "equal": false
+            }
+          }
+        ],
+        "mark": {
+          "type": "text",
+          "align": "left",
+          "dx": 7
+        },
+        "encoding": {
+          "x": {
+            "type": "quantitative",
+            "axis": {
+              "title": "k",
+              "format": "~g",
+              "tickCount": 3,
+              "grid": true
+            },
+            "scale": {
+              "type": "log",
+              "zero": false,
+              "nice": true
+            },
+            "field": "high"
+          },
+          "text": {
+            "field": "val",
+            "type": "quantitative",
+            "format": ".2f"
+          }
+        }
+      },
+      {
+        "transform": [
+          {
+            "filter": {
+              "field": "left",
+              "equal": true
+            }
+          }
+        ],
+        "mark": {
+          "type": "text",
+          "align": "right",
+          "dx": -7
+        },
+        "encoding": {
+          "x": {
+            "type": "quantitative",
+            "axis": {
+              "title": "k",
+              "format": "~g",
+              "tickCount": 3,
+              "grid": true
+            },
+            "scale": {
+              "type": "log",
+              "zero": false,
+              "nice": true
+            },
+            "field": "low"
+          },
+          "text": {
+            "field": "val",
+            "type": "quantitative",
+            "format": ".2f"
+          }
+        }
+      }
+    ]
+  },
+  "ann_bar": {
+    "$schema": "https://vega.github.io/schema/vega-lite/v6.json",
+    "config": {
+      "background": "transparent",
+      "font": "Times New Roman, Times, Nimbus Roman, STIXGeneral, Noto Sans CJK SC, Droid Sans Fallback, serif",
+      "padding": {
+        "left": 7,
+        "right": 7,
+        "top": 7,
+        "bottom": 7
+      },
+      "axis": {
+        "labelColor": "#000000",
+        "titleColor": "#000000",
+        "tickColor": "#000000",
+        "domainColor": "#000000",
+        "gridColor": "#cccccc",
+        "gridWidth": 0.5,
+        "labelFontSize": 9,
+        "titleFontSize": 10,
+        "labelFont": "Times New Roman, Times, Nimbus Roman, STIXGeneral, Noto Sans CJK SC, Droid Sans Fallback, serif",
+        "titleFont": "Times New Roman, Times, Nimbus Roman, STIXGeneral, Noto Sans CJK SC, Droid Sans Fallback, serif",
+        "titleFontStyle": "normal",
+        "labelFontStyle": "normal",
+        "titlePadding": 7,
+        "labelPadding": 4,
+        "grid": true,
+        "tickSize": 4,
+        "labelLimit": 200,
+        "titleLimit": 240,
+        "labelOverlap": true,
+        "labelFlush": true,
+        "labelAngle": 0
+      },
+      "legend": {
+        "labelColor": "#000000",
+        "titleColor": "#000000",
+        "labelFontSize": 9,
+        "titleFontSize": 9,
+        "labelFont": "Times New Roman, Times, Nimbus Roman, STIXGeneral, Noto Sans CJK SC, Droid Sans Fallback, serif",
+        "titleFont": "Times New Roman, Times, Nimbus Roman, STIXGeneral, Noto Sans CJK SC, Droid Sans Fallback, serif",
+        "symbolType": "circle",
+        "titleLimit": 160,
+        "labelLimit": 140,
+        "padding": 3,
+        "offset": 4,
+        "rowPadding": 2,
+        "columnPadding": 6,
+        "symbolSize": 40
+      },
+      "title": {
+        "color": "#000000",
+        "fontSize": 12,
+        "font": "Times New Roman, Times, Nimbus Roman, STIXGeneral, Noto Sans CJK SC, Droid Sans Fallback, serif",
+        "fontWeight": 600,
+        "fontStyle": "normal"
+      },
+      "text": {
+        "font": "Times New Roman, Times, Nimbus Roman, STIXGeneral, Noto Sans CJK SC, Droid Sans Fallback, serif",
+        "fontSize": 10,
+        "color": "#000000",
+        "fontStyle": "normal"
+      },
+      "view": {
+        "stroke": null,
+        "continuousWidth": 320,
+        "continuousHeight": 200
+      },
+      "line": {
+        "strokeWidth": 1
+      },
+      "point": {
+        "size": 36
+      },
+      "bar": {},
+      "range": {
+        "category": [
+          "#0c5da5",
+          "#00b945",
+          "#ff9500",
+          "#ff2c00",
+          "#845b97",
+          "#474747",
+          "#9e9e9e"
+        ],
+        "ramp": {
+          "scheme": "viridis"
+        },
+        "diverging": {
+          "scheme": "RdBu"
+        }
+      }
+    },
+    "width": "container",
+    "height": 300,
+    "autosize": {
+      "type": "fit",
+      "contains": "padding"
+    },
+    "layer": [
+      {
+        "data": {
+          "values": [
+            {
+              "x": "Ag",
+              "x2": "Au"
+            }
+          ]
+        },
+        "mark": {
+          "type": "rect",
+          "color": "#000000",
+          "opacity": 0.1
+        },
+        "encoding": {
+          "x": {
+            "field": "x",
+            "type": "nominal",
+            "sort": null,
+            "scale": {
+              "domain": ["Cu", "Ag", "Au"]
+            }
+          },
+          "x2": {
+            "field": "x2"
+          }
+        }
+      },
+      {
+        "params": [
+          {
+            "name": "zoomY",
+            "select": {
+              "type": "interval",
+              "encodings": ["y"],
+              "zoom": "view:wheel![event.molplotZoomY || event.shiftKey]"
+            },
+            "bind": "scales"
+          }
+        ],
+        "data": {
+          "name": "table",
+          "values": [
+            {
+              "s": "A",
+              "key": "A",
+              "i": 0,
+              "cat": "Cu",
+              "val": 1
+            },
+            {
+              "s": "A",
+              "key": "A",
+              "i": 1,
+              "cat": "Ag",
+              "val": 2
+            },
+            {
+              "s": "A",
+              "key": "A",
+              "i": 2,
+              "cat": "Au",
+              "val": 3
+            },
+            {
+              "s": "B",
+              "key": "bee",
+              "i": 0,
+              "cat": "Cu",
+              "val": 3
+            },
+            {
+              "s": "B",
+              "key": "bee",
+              "i": 1,
+              "cat": "Ag",
+              "val": -1
+            },
+            {
+              "s": "B",
+              "key": "bee",
+              "i": 2,
+              "cat": "Au",
+              "val": 1
+            }
+          ]
+        },
+        "mark": {
+          "type": "bar",
+          "clip": true
+        },
+        "encoding": {
+          "x": {
+            "field": "cat",
+            "type": "nominal",
+            "sort": null,
+            "axis": {
+              "title": null,
+              "grid": true
+            },
+            "scale": {
+              "paddingInner": 0.2
+            }
+          },
+          "y": {
+            "field": "val",
+            "type": "quantitative",
+            "axis": {
+              "title": null,
+              "grid": true
+            },
+            "stack": null
+          },
+          "color": {
+            "field": "key",
+            "type": "nominal",
+            "scale": {
+              "domain": ["A", "bee"],
+              "range": ["#0c5da5", "#00ff00"]
+            },
+            "legend": {
+              "title": null
+            }
+          },
+          "xOffset": {
+            "field": "key"
+          },
+          "tooltip": [
+            {
+              "field": "cat",
+              "type": "nominal"
+            },
+            {
+              "field": "val",
+              "type": "quantitative",
+              "format": ".4g"
+            },
+            {
+              "field": "key",
+              "type": "nominal",
+              "title": "series"
+            }
+          ]
+        }
+      },
+      {
+        "data": {
+          "values": [
+            {
+              "y": 2
+            }
+          ]
+        },
+        "mark": {
+          "type": "rule",
+          "color": "#000000",
+          "strokeDash": [5, 3],
+          "strokeWidth": 1
+        },
+        "encoding": {
+          "y": {
+            "field": "y",
+            "type": "quantitative"
+          }
+        }
+      },
+      {
+        "data": {
+          "values": [
+            {
+              "y": 2,
+              "label": "two"
+            }
+          ]
+        },
+        "mark": {
+          "type": "text",
+          "color": "#000000",
+          "align": "right",
+          "dx": -5,
+          "dy": -12
+        },
+        "encoding": {
+          "y": {
+            "field": "y",
+            "type": "quantitative"
+          },
+          "text": {
+            "field": "label",
+            "type": "nominal"
+          }
+        }
+      },
+      {
+        "data": {
+          "values": [
+            {
+              "x": "Cu",
+              "y": 3,
+              "x2": "Au",
+              "y2": 3
+            }
+          ]
+        },
+        "mark": {
+          "type": "rule",
+          "color": "#000000",
+          "strokeWidth": 1
+        },
+        "encoding": {
+          "x": {
+            "field": "x",
+            "type": "nominal",
+            "sort": null,
+            "scale": {
+              "domain": ["Cu", "Ag", "Au"]
+            }
+          },
+          "y": {
+            "field": "y",
+            "type": "quantitative"
+          },
+          "x2": {
+            "field": "x2"
+          },
+          "y2": {
+            "field": "y2"
+          }
+        }
+      },
+      {
+        "data": {
+          "values": [
+            {
+              "x": "Cu",
+              "y": 3
+            }
+          ]
+        },
+        "mark": {
+          "type": "tick",
+          "color": "#000000",
+          "orient": "vertical",
+          "size": 10,
+          "opacity": 1
+        },
+        "encoding": {
+          "x": {
+            "field": "x",
+            "type": "nominal",
+            "sort": null,
+            "scale": {
+              "domain": ["Cu", "Ag", "Au"]
+            }
+          },
+          "y": {
+            "field": "y",
+            "type": "quantitative"
+          }
+        }
+      },
+      {
+        "data": {
+          "values": [
+            {
+              "x": "Au",
+              "y": 3
+            }
+          ]
+        },
+        "mark": {
+          "type": "tick",
+          "color": "#000000",
+          "orient": "vertical",
+          "size": 10,
+          "opacity": 1
+        },
+        "encoding": {
+          "x": {
+            "field": "x",
+            "type": "nominal",
+            "sort": null,
+            "scale": {
+              "domain": ["Cu", "Ag", "Au"]
+            }
+          },
+          "y": {
+            "field": "y",
+            "type": "quantitative"
+          }
+        }
+      },
+      {
+        "data": {
+          "values": [
+            {
+              "x": "Cu",
+              "y": 3,
+              "label": "pair"
+            }
+          ]
+        },
+        "mark": {
+          "type": "text",
+          "color": "#000000",
+          "align": "left",
+          "dx": 7,
+          "dy": -9
+        },
+        "encoding": {
+          "x": {
+            "field": "x",
+            "type": "nominal",
+            "sort": null,
+            "scale": {
+              "domain": ["Cu", "Ag", "Au"]
+            }
+          },
+          "y": {
+            "field": "y",
+            "type": "quantitative"
+          },
+          "text": {
+            "field": "label",
+            "type": "nominal"
+          }
+        }
+      }
+    ]
+  },
+  "ann_gantt": {
+    "$schema": "https://vega.github.io/schema/vega-lite/v6.json",
+    "config": {
+      "background": "transparent",
+      "font": "Times New Roman, Times, Nimbus Roman, STIXGeneral, Noto Sans CJK SC, Droid Sans Fallback, serif",
+      "padding": {
+        "left": 7,
+        "right": 7,
+        "top": 7,
+        "bottom": 7
+      },
+      "axis": {
+        "labelColor": "#e5e5e5",
+        "titleColor": "#e5e5e5",
+        "tickColor": "#e5e5e5",
+        "domainColor": "#e5e5e5",
+        "gridColor": "#444444",
+        "gridWidth": 0.5,
+        "labelFontSize": 8,
+        "titleFontSize": 9,
+        "labelFont": "Times New Roman, Times, Nimbus Roman, STIXGeneral, Noto Sans CJK SC, Droid Sans Fallback, serif",
+        "titleFont": "Times New Roman, Times, Nimbus Roman, STIXGeneral, Noto Sans CJK SC, Droid Sans Fallback, serif",
+        "titleFontStyle": "normal",
+        "labelFontStyle": "normal",
+        "titlePadding": 7,
+        "labelPadding": 4,
+        "grid": true,
+        "tickSize": 4,
+        "labelLimit": 200,
+        "titleLimit": 240,
+        "labelOverlap": true,
+        "labelFlush": true,
+        "labelAngle": 0
+      },
+      "legend": {
+        "labelColor": "#e5e5e5",
+        "titleColor": "#e5e5e5",
+        "labelFontSize": 8,
+        "titleFontSize": 8,
+        "labelFont": "Times New Roman, Times, Nimbus Roman, STIXGeneral, Noto Sans CJK SC, Droid Sans Fallback, serif",
+        "titleFont": "Times New Roman, Times, Nimbus Roman, STIXGeneral, Noto Sans CJK SC, Droid Sans Fallback, serif",
+        "symbolType": "circle",
+        "titleLimit": 160,
+        "labelLimit": 140,
+        "padding": 3,
+        "offset": 4,
+        "rowPadding": 2,
+        "columnPadding": 6,
+        "symbolSize": 40
+      },
+      "title": {
+        "color": "#e5e5e5",
+        "fontSize": 10,
+        "font": "Times New Roman, Times, Nimbus Roman, STIXGeneral, Noto Sans CJK SC, Droid Sans Fallback, serif",
+        "fontWeight": 600,
+        "fontStyle": "normal"
+      },
+      "text": {
+        "font": "Times New Roman, Times, Nimbus Roman, STIXGeneral, Noto Sans CJK SC, Droid Sans Fallback, serif",
+        "fontSize": 9,
+        "color": "#e5e5e5",
+        "fontStyle": "normal"
+      },
+      "view": {
+        "stroke": null,
+        "continuousWidth": 320,
+        "continuousHeight": 200
+      },
+      "line": {
+        "strokeWidth": 1
+      },
+      "point": {
+        "size": 9
+      },
+      "bar": {},
+      "range": {
+        "category": [
+          "#0c5da5",
+          "#00b945",
+          "#ff9500",
+          "#ff2c00",
+          "#845b97",
+          "#474747",
+          "#9e9e9e"
+        ],
+        "ramp": {
+          "scheme": "viridis"
+        },
+        "diverging": {
+          "scheme": "RdBu"
+        }
+      }
+    },
+    "width": "container",
+    "height": 160,
+    "autosize": {
+      "type": "fit",
+      "contains": "padding"
+    },
+    "data": {
+      "name": "table",
+      "values": [
+        {
+          "id": "t1",
+          "label": "job1",
+          "start": "2024-01-01T00:00:00Z",
+          "end": "2024-01-02T00:00:00Z",
+          "group": "done",
+          "groupLabel": "Done",
+          "customdata": null
+        },
+        {
+          "id": "t2",
+          "label": "job2",
+          "start": "2024-01-01T00:00:00.000Z",
+          "end": "2024-01-02T00:00:00.000Z",
+          "group": "run",
+          "groupLabel": "run",
+          "customdata": {
+            "a": 1
+          }
+        },
+        {
+          "id": "t3",
+          "label": "job1",
+          "start": "2024-01-03T06:30:00.000Z",
+          "end": "2024-01-04T12:00:00.250Z",
+          "group": "queued",
+          "groupLabel": "queued",
+          "customdata": null
+        }
+      ]
+    },
+    "layer": [
+      {
+        "data": {
+          "values": [
+            {
+              "y": "job1"
+            }
+          ]
+        },
+        "mark": {
+          "type": "rect",
+          "color": "#e5e5e5",
+          "opacity": 0.1
+        },
+        "encoding": {
+          "y": {
+            "field": "y",
+            "type": "nominal",
+            "sort": ["job1", "job2"]
+          }
+        }
+      },
+      {
+        "mark": {
+          "type": "bar",
+          "cornerRadius": 2,
+          "clip": true
+        },
+        "params": [
+          {
+            "name": "zoomX",
+            "select": {
+              "type": "interval",
+              "encodings": ["x"],
+              "zoom": "view:wheel![event.molplotZoomX || event.shiftKey]"
+            },
+            "bind": "scales"
+          }
+        ],
+        "encoding": {
+          "x": {
+            "field": "start",
+            "type": "temporal",
+            "axis": {
+              "title": "time",
+              "format": "%b %d",
+              "tickCount": 4,
+              "grid": true
+            },
+            "title": null
+          },
+          "x2": {
+            "field": "end"
+          },
+          "y": {
+            "field": "label",
+            "type": "nominal",
+            "sort": ["job1", "job2"],
+            "scale": {
+              "paddingInner": 0.3571428571428571
+            },
+            "axis": {
+              "title": null
+            }
+          },
+          "color": {
+            "field": "groupLabel",
+            "type": "nominal",
+            "scale": {
+              "domain": ["run", "Done", "queued"],
+              "range": ["#0000aa", "#00aa00", "#a3a3a3"]
+            },
+            "legend": {
+              "title": null,
+              "orient": "bottom"
+            }
+          },
+          "opacity": {
+            "field": "group",
+            "type": "ordinal",
+            "scale": {
+              "domain": ["run", "done", "queued"],
+              "range": [1, 1, 0.4]
+            },
+            "legend": null
+          },
+          "tooltip": [
+            {
+              "field": "label",
+              "type": "nominal"
+            },
+            {
+              "field": "start",
+              "type": "temporal"
+            },
+            {
+              "field": "end",
+              "type": "temporal"
+            },
+            {
+              "field": "groupLabel",
+              "type": "nominal",
+              "title": "status"
+            }
+          ]
+        }
+      },
+      {
+        "data": {
+          "values": [
+            {
+              "x": "2024-01-02T00:00:00.000Z"
+            }
+          ]
+        },
+        "mark": {
+          "type": "rule",
+          "color": "#e5e5e5",
+          "strokeDash": [5, 3],
+          "strokeWidth": 1
+        },
+        "encoding": {
+          "x": {
+            "field": "x",
+            "type": "temporal"
+          }
+        }
+      },
+      {
+        "data": {
+          "values": [
+            {
+              "x": "2024-01-02T00:00:00.000Z",
+              "label": "now"
+            }
+          ]
+        },
+        "mark": {
+          "type": "text",
+          "color": "#e5e5e5",
+          "align": "left",
+          "dx": 5,
+          "dy": -12
+        },
+        "encoding": {
+          "x": {
+            "field": "x",
+            "type": "temporal"
+          },
+          "text": {
+            "field": "label",
+            "type": "nominal"
+          }
+        }
+      }
+    ]
+  },
+  "ann_interval": {
+    "$schema": "https://vega.github.io/schema/vega-lite/v6.json",
+    "config": {
+      "background": "transparent",
+      "font": "Times New Roman, Times, Nimbus Roman, STIXGeneral, Noto Sans CJK SC, Droid Sans Fallback, serif",
+      "padding": {
+        "left": 7,
+        "right": 7,
+        "top": 7,
+        "bottom": 7
+      },
+      "axis": {
+        "labelColor": "#000000",
+        "titleColor": "#000000",
+        "tickColor": "#000000",
+        "domainColor": "#000000",
+        "gridColor": "#cccccc",
+        "gridWidth": 0.5,
+        "labelFontSize": 8,
+        "titleFontSize": 9,
+        "labelFont": "Times New Roman, Times, Nimbus Roman, STIXGeneral, Noto Sans CJK SC, Droid Sans Fallback, serif",
+        "titleFont": "Times New Roman, Times, Nimbus Roman, STIXGeneral, Noto Sans CJK SC, Droid Sans Fallback, serif",
+        "titleFontStyle": "normal",
+        "labelFontStyle": "normal",
+        "titlePadding": 7,
+        "labelPadding": 4,
+        "grid": true,
+        "tickSize": 4,
+        "labelLimit": 200,
+        "titleLimit": 240,
+        "labelOverlap": true,
+        "labelFlush": true,
+        "labelAngle": 0
+      },
+      "legend": {
+        "labelColor": "#000000",
+        "titleColor": "#000000",
+        "labelFontSize": 8,
+        "titleFontSize": 8,
+        "labelFont": "Times New Roman, Times, Nimbus Roman, STIXGeneral, Noto Sans CJK SC, Droid Sans Fallback, serif",
+        "titleFont": "Times New Roman, Times, Nimbus Roman, STIXGeneral, Noto Sans CJK SC, Droid Sans Fallback, serif",
+        "symbolType": "circle",
+        "titleLimit": 160,
+        "labelLimit": 140,
+        "padding": 3,
+        "offset": 4,
+        "rowPadding": 2,
+        "columnPadding": 6,
+        "symbolSize": 40
+      },
+      "title": {
+        "color": "#000000",
+        "fontSize": 10,
+        "font": "Times New Roman, Times, Nimbus Roman, STIXGeneral, Noto Sans CJK SC, Droid Sans Fallback, serif",
+        "fontWeight": 600,
+        "fontStyle": "normal"
+      },
+      "text": {
+        "font": "Times New Roman, Times, Nimbus Roman, STIXGeneral, Noto Sans CJK SC, Droid Sans Fallback, serif",
+        "fontSize": 9,
+        "color": "#000000",
+        "fontStyle": "normal"
+      },
+      "view": {
+        "stroke": null,
+        "continuousWidth": 320,
+        "continuousHeight": 200
+      },
+      "line": {
+        "strokeWidth": 1
+      },
+      "point": {
+        "size": 9
+      },
+      "bar": {},
+      "range": {
+        "category": [
+          "#0c5da5",
+          "#00b945",
+          "#ff9500",
+          "#ff2c00",
+          "#845b97",
+          "#474747",
+          "#9e9e9e"
+        ],
+        "ramp": {
+          "scheme": "viridis"
+        },
+        "diverging": {
+          "scheme": "RdBu"
+        }
+      }
+    },
+    "width": "container",
+    "height": 300,
+    "autosize": {
+      "type": "fit",
+      "contains": "padding"
+    },
+    "data": {
+      "values": [
+        {
+          "cat": "C",
+          "key": "A",
+          "val": 1,
+          "low": 0.5,
+          "high": 1.5,
+          "left": false
+        },
+        {
+          "cat": "A",
+          "key": "A",
+          "val": 20,
+          "low": 15,
+          "high": 25,
+          "left": false
+        },
+        {
+          "cat": "C",
+          "key": "B",
+          "val": 3,
+          "low": 2,
+          "high": 4,
+          "left": false
+        },
+        {
+          "cat": "A",
+          "key": "B",
+          "val": 40,
+          "low": 39,
+          "high": 41,
+          "left": false
+        }
+      ]
+    },
+    "layer": [
+      {
+        "mark": {
+          "type": "rule"
+        },
+        "encoding": {
+          "y": {
+            "field": "cat",
+            "type": "nominal",
+            "sort": ["C", "A"],
+            "axis": {
+              "title": "case",
+              "grid": true
+            },
+            "scale": {
+              "paddingInner": 0.3,
+              "domain": ["C", "A"]
+            }
+          },
+          "yOffset": {
+            "field": "key",
+            "type": "nominal",
+            "sort": ["A", "B"]
+          },
+          "color": {
+            "field": "key",
+            "type": "nominal",
+            "scale": {
+              "domain": ["A", "B"],
+              "range": ["#0c5da5", "#00b945"]
+            },
+            "legend": {
+              "title": null,
+              "orient": "bottom"
+            }
+          },
+          "x": {
+            "type": "quantitative",
+            "axis": {
+              "title": "k",
+              "format": "~g",
+              "tickCount": 3,
+              "grid": true
+            },
+            "scale": {
+              "type": "log",
+              "zero": false,
+              "nice": true
+            },
+            "field": "low"
+          },
+          "x2": {
+            "field": "high"
+          }
+        }
+      },
+      {
+        "mark": {
+          "type": "point",
+          "filled": true,
+          "size": 9
+        },
+        "encoding": {
+          "y": {
+            "field": "cat",
+            "type": "nominal",
+            "sort": ["C", "A"],
+            "axis": {
+              "title": "case",
+              "grid": true
+            },
+            "scale": {
+              "paddingInner": 0.3,
+              "domain": ["C", "A"]
+            }
+          },
+          "yOffset": {
+            "field": "key",
+            "type": "nominal",
+            "sort": ["A", "B"]
+          },
+          "color": {
+            "field": "key",
+            "type": "nominal",
+            "scale": {
+              "domain": ["A", "B"],
+              "range": ["#0c5da5", "#00b945"]
+            },
+            "legend": {
+              "title": null,
+              "orient": "bottom"
+            }
+          },
+          "x": {
+            "type": "quantitative",
+            "axis": {
+              "title": "k",
+              "format": "~g",
+              "tickCount": 3,
+              "grid": true
+            },
+            "scale": {
+              "type": "log",
+              "zero": false,
+              "nice": true
+            },
+            "field": "val"
+          }
+        }
+      },
+      {
+        "transform": [
+          {
+            "filter": {
+              "field": "left",
+              "equal": false
+            }
+          }
+        ],
+        "mark": {
+          "type": "text",
+          "align": "left",
+          "dx": 7
+        },
+        "encoding": {
+          "y": {
+            "field": "cat",
+            "type": "nominal",
+            "sort": ["C", "A"],
+            "axis": {
+              "title": "case",
+              "grid": true
+            },
+            "scale": {
+              "paddingInner": 0.3,
+              "domain": ["C", "A"]
+            }
+          },
+          "yOffset": {
+            "field": "key",
+            "type": "nominal",
+            "sort": ["A", "B"]
+          },
+          "color": {
+            "field": "key",
+            "type": "nominal",
+            "scale": {
+              "domain": ["A", "B"],
+              "range": ["#0c5da5", "#00b945"]
+            },
+            "legend": {
+              "title": null,
+              "orient": "bottom"
+            }
+          },
+          "x": {
+            "type": "quantitative",
+            "axis": {
+              "title": "k",
+              "format": "~g",
+              "tickCount": 3,
+              "grid": true
+            },
+            "scale": {
+              "type": "log",
+              "zero": false,
+              "nice": true
+            },
+            "field": "high"
+          },
+          "text": {
+            "field": "val",
+            "type": "quantitative",
+            "format": ".2f"
+          }
+        }
+      },
+      {
+        "transform": [
+          {
+            "filter": {
+              "field": "left",
+              "equal": true
+            }
+          }
+        ],
+        "mark": {
+          "type": "text",
+          "align": "right",
+          "dx": -7
+        },
+        "encoding": {
+          "y": {
+            "field": "cat",
+            "type": "nominal",
+            "sort": ["C", "A"],
+            "axis": {
+              "title": "case",
+              "grid": true
+            },
+            "scale": {
+              "paddingInner": 0.3,
+              "domain": ["C", "A"]
+            }
+          },
+          "yOffset": {
+            "field": "key",
+            "type": "nominal",
+            "sort": ["A", "B"]
+          },
+          "color": {
+            "field": "key",
+            "type": "nominal",
+            "scale": {
+              "domain": ["A", "B"],
+              "range": ["#0c5da5", "#00b945"]
+            },
+            "legend": {
+              "title": null,
+              "orient": "bottom"
+            }
+          },
+          "x": {
+            "type": "quantitative",
+            "axis": {
+              "title": "k",
+              "format": "~g",
+              "tickCount": 3,
+              "grid": true
+            },
+            "scale": {
+              "type": "log",
+              "zero": false,
+              "nice": true
+            },
+            "field": "low"
+          },
+          "text": {
+            "field": "val",
+            "type": "quantitative",
+            "format": ".2f"
+          }
+        }
+      },
+      {
+        "data": {
+          "values": [
+            {
+              "x": 10
+            }
+          ]
+        },
+        "mark": {
+          "type": "rule",
+          "color": "#000000",
+          "strokeDash": [5, 3],
+          "strokeWidth": 1
+        },
+        "encoding": {
+          "x": {
+            "field": "x",
+            "type": "quantitative"
+          }
+        }
+      },
+      {
+        "data": {
+          "values": [
+            {
+              "x": 2,
+              "y": "C",
+              "label": "here"
+            }
+          ]
+        },
+        "mark": {
+          "type": "text",
+          "color": "#000000",
+          "dx": 0,
+          "dy": 0
+        },
+        "encoding": {
+          "x": {
+            "field": "x",
+            "type": "quantitative"
+          },
+          "y": {
+            "field": "y",
+            "type": "nominal",
+            "sort": ["C", "A"]
+          },
+          "text": {
+            "field": "label",
+            "type": "nominal"
+          }
+        }
+      }
+    ]
+  },
+  "panels_column": {
+    "$schema": "https://vega.github.io/schema/vega-lite/v6.json",
+    "config": {
+      "background": "transparent",
+      "font": "Times New Roman, Times, Nimbus Roman, STIXGeneral, Noto Sans CJK SC, Droid Sans Fallback, serif",
+      "padding": {
+        "left": 7,
+        "right": 7,
+        "top": 7,
+        "bottom": 7
+      },
+      "axis": {
+        "labelColor": "#000000",
+        "titleColor": "#000000",
+        "tickColor": "#000000",
+        "domainColor": "#000000",
+        "gridColor": "#cccccc",
+        "gridWidth": 0.5,
+        "labelFontSize": 9,
+        "titleFontSize": 10,
+        "labelFont": "Times New Roman, Times, Nimbus Roman, STIXGeneral, Noto Sans CJK SC, Droid Sans Fallback, serif",
+        "titleFont": "Times New Roman, Times, Nimbus Roman, STIXGeneral, Noto Sans CJK SC, Droid Sans Fallback, serif",
+        "titleFontStyle": "normal",
+        "labelFontStyle": "normal",
+        "titlePadding": 7,
+        "labelPadding": 4,
+        "grid": true,
+        "tickSize": 4,
+        "labelLimit": 200,
+        "titleLimit": 240,
+        "labelOverlap": true,
+        "labelFlush": true,
+        "labelAngle": 0
+      },
+      "legend": {
+        "labelColor": "#000000",
+        "titleColor": "#000000",
+        "labelFontSize": 9,
+        "titleFontSize": 9,
+        "labelFont": "Times New Roman, Times, Nimbus Roman, STIXGeneral, Noto Sans CJK SC, Droid Sans Fallback, serif",
+        "titleFont": "Times New Roman, Times, Nimbus Roman, STIXGeneral, Noto Sans CJK SC, Droid Sans Fallback, serif",
+        "symbolType": "circle",
+        "titleLimit": 160,
+        "labelLimit": 140,
+        "padding": 3,
+        "offset": 4,
+        "rowPadding": 2,
+        "columnPadding": 6,
+        "symbolSize": 40
+      },
+      "title": {
+        "color": "#000000",
+        "fontSize": 12,
+        "font": "Times New Roman, Times, Nimbus Roman, STIXGeneral, Noto Sans CJK SC, Droid Sans Fallback, serif",
+        "fontWeight": 600,
+        "fontStyle": "normal"
+      },
+      "text": {
+        "font": "Times New Roman, Times, Nimbus Roman, STIXGeneral, Noto Sans CJK SC, Droid Sans Fallback, serif",
+        "fontSize": 10,
+        "color": "#000000",
+        "fontStyle": "normal"
+      },
+      "view": {
+        "stroke": null,
+        "continuousWidth": 320,
+        "continuousHeight": 200
+      },
+      "line": {
+        "strokeWidth": 1
+      },
+      "point": {
+        "size": 36
+      },
+      "bar": {},
+      "range": {
+        "category": [
+          "#0c5da5",
+          "#00b945",
+          "#ff9500",
+          "#ff2c00",
+          "#845b97",
+          "#474747",
+          "#9e9e9e"
+        ],
+        "ramp": {
+          "scheme": "viridis"
+        },
+        "diverging": {
+          "scheme": "RdBu"
+        }
+      }
+    },
+    "title": {
+      "text": "T",
+      "subtitle": "",
+      "anchor": "start"
+    },
+    "vconcat": [
+      {
+        "width": 300,
+        "height": 300,
+        "data": {
+          "values": [
+            {
+              "s": "A",
+              "key": "A",
+              "i": 0,
+              "x": 1,
+              "y": 3,
+              "bandLow": 2,
+              "bandHigh": 4,
+              "xerrLow": 0.9,
+              "xerrHigh": 1.1
+            },
+            {
+              "s": "A",
+              "key": "A",
+              "i": 1,
+              "x": 2,
+              "y": 5,
+              "bandLow": 4,
+              "bandHigh": 6,
+              "xerrLow": 1.8,
+              "xerrHigh": 2.2
+            },
+            {
+              "s": "A",
+              "key": "A",
+              "i": 2,
+              "x": 3,
+              "y": 4,
+              "bandLow": 2,
+              "bandHigh": 6,
+              "xerrLow": 2.9,
+              "xerrHigh": 3.1
+            },
+            {
+              "s": "B",
+              "key": "B",
+              "i": 0,
+              "x": 1,
+              "y": 1,
+              "yerrLow": 0.5,
+              "yerrHigh": 1.5
+            },
+            {
+              "s": "B",
+              "key": "B",
+              "i": 1,
+              "x": 2,
+              "y": 2,
+              "yerrLow": 1.5,
+              "yerrHigh": 2.5
+            },
+            {
+              "s": "B",
+              "key": "B",
+              "i": 2,
+              "x": 3,
+              "y": 2,
+              "yerrLow": 1,
+              "yerrHigh": 3
+            }
+          ]
+        },
+        "encoding": {
+          "x": {
+            "field": "x",
+            "type": "quantitative",
+            "axis": {
+              "title": null,
+              "grid": true
+            },
+            "scale": {
+              "type": "linear",
+              "zero": false,
+              "nice": true
+            }
+          },
+          "y": {
+            "field": "y",
+            "type": "quantitative",
+            "axis": {
+              "title": null,
+              "grid": true
+            },
+            "scale": {
+              "type": "linear",
+              "zero": false,
+              "nice": true
+            }
+          }
+        },
+        "layer": [
+          {
+            "transform": [
+              {
+                "filter": {
+                  "field": "bandLow",
+                  "valid": true
+                }
+              }
+            ],
+            "mark": {
+              "type": "area",
+              "clip": true,
+              "opacity": 0.2
+            },
+            "encoding": {
+              "y": {
+                "field": "bandLow",
+                "type": "quantitative",
+                "stack": null
+              },
+              "y2": {
+                "field": "bandHigh"
+              },
+              "color": {
+                "field": "key",
+                "type": "nominal",
+                "scale": {
+                  "domain": ["A", "B"],
+                  "range": ["#0c5da5", "#00b945"]
+                },
+                "legend": {
+                  "title": null,
+                  "symbolOpacity": 1
+                }
+              },
+              "detail": {
+                "field": "s",
+                "type": "nominal"
+              }
+            }
+          },
+          {
+            "transform": [
+              {
+                "filter": {
+                  "field": "xerrLow",
+                  "valid": true
+                }
+              }
+            ],
+            "mark": {
+              "type": "rule",
+              "clip": true
+            },
+            "encoding": {
+              "x": {
+                "field": "xerrLow",
+                "type": "quantitative",
+                "stack": null
+              },
+              "x2": {
+                "field": "xerrHigh"
+              },
+              "color": {
+                "field": "key",
+                "type": "nominal",
+                "scale": {
+                  "domain": ["A", "B"],
+                  "range": ["#0c5da5", "#00b945"]
+                },
+                "legend": {
+                  "title": null,
+                  "symbolOpacity": 1
+                }
+              }
+            }
+          },
+          {
+            "transform": [
+              {
+                "filter": {
+                  "field": "yerrLow",
+                  "valid": true
+                }
+              }
+            ],
+            "mark": {
+              "type": "rule",
+              "clip": true
+            },
+            "encoding": {
+              "y": {
+                "field": "yerrLow",
+                "type": "quantitative",
+                "stack": null
+              },
+              "y2": {
+                "field": "yerrHigh"
+              },
+              "color": {
+                "field": "key",
+                "type": "nominal",
+                "scale": {
+                  "domain": ["A", "B"],
+                  "range": ["#0c5da5", "#00b945"]
+                },
+                "legend": {
+                  "title": null,
+                  "symbolOpacity": 1
+                }
+              }
+            }
+          },
+          {
+            "mark": {
+              "type": "line",
+              "interpolate": "linear",
+              "clip": true,
+              "strokeWidth": 1,
+              "opacity": 1
+            },
+            "encoding": {
+              "color": {
+                "field": "key",
+                "type": "nominal",
+                "scale": {
+                  "domain": ["A", "B"],
+                  "range": ["#0c5da5", "#00b945"]
+                },
+                "legend": {
+                  "title": null,
+                  "symbolOpacity": 1
+                }
+              },
+              "detail": {
+                "field": "s",
+                "type": "nominal"
+              }
+            }
+          },
+          {
+            "transform": [
+              {
+                "filter": {
+                  "field": "key",
+                  "oneOf": []
+                }
+              }
+            ],
+            "mark": {
+              "type": "point",
+              "filled": true,
+              "size": 36,
+              "clip": true
+            },
+            "encoding": {
+              "color": {
+                "field": "key",
+                "type": "nominal",
+                "scale": {
+                  "domain": ["A", "B"],
+                  "range": ["#0c5da5", "#00b945"]
+                },
+                "legend": {
+                  "title": null,
+                  "symbolOpacity": 1
+                }
+              }
+            }
+          },
+          {
+            "mark": {
+              "type": "point",
+              "opacity": 0,
+              "size": 160,
+              "clip": true
+            },
+            "encoding": {
+              "color": {
+                "field": "key",
+                "type": "nominal",
+                "scale": {
+                  "domain": ["A", "B"],
+                  "range": ["#0c5da5", "#00b945"]
+                },
+                "legend": {
+                  "title": null,
+                  "symbolOpacity": 1
+                }
+              },
+              "tooltip": [
+                {
+                  "field": "key",
+                  "type": "nominal",
+                  "title": "series"
+                },
+                {
+                  "field": "x",
+                  "type": "quantitative",
+                  "format": ".4g"
+                },
+                {
+                  "field": "y",
+                  "type": "quantitative",
+                  "format": ".4g"
+                }
+              ]
+            }
+          }
+        ],
+        "title": {
+          "text": "a   L",
+          "anchor": "start"
+        }
+      },
+      {
+        "width": 200,
+        "height": 300,
+        "layer": [
+          {
+            "data": {
+              "values": [
+                {
+                  "s": "A",
+                  "key": "A",
+                  "i": 0,
+                  "cat": "Cu",
+                  "val": 1,
+                  "o": 0
+                },
+                {
+                  "s": "A",
+                  "key": "A",
+                  "i": 1,
+                  "cat": "Ag",
+                  "val": 2,
+                  "o": 0
+                },
+                {
+                  "s": "A",
+                  "key": "A",
+                  "i": 2,
+                  "cat": "Au",
+                  "val": 3,
+                  "o": 0
+                },
+                {
+                  "s": "B",
+                  "key": "bee",
+                  "i": 0,
+                  "cat": "Cu",
+                  "val": 3,
+                  "o": 1
+                },
+                {
+                  "s": "B",
+                  "key": "bee",
+                  "i": 1,
+                  "cat": "Ag",
+                  "val": -1,
+                  "o": 1
+                },
+                {
+                  "s": "B",
+                  "key": "bee",
+                  "i": 2,
+                  "cat": "Au",
+                  "val": 1,
+                  "o": 1
+                }
+              ]
+            },
+            "mark": {
+              "type": "bar",
+              "clip": true
+            },
+            "encoding": {
+              "x": {
+                "field": "cat",
+                "type": "nominal",
+                "sort": null,
+                "axis": {
+                  "title": "metal",
+                  "grid": true
+                },
+                "scale": {
+                  "paddingInner": 0.2
+                }
+              },
+              "y": {
+                "field": "val",
+                "type": "quantitative",
+                "axis": {
+                  "title": "E",
+                  "format": ".2f",
+                  "tickCount": 5,
+                  "grid": true
+                },
+                "stack": true
+              },
+              "color": {
+                "field": "key",
+                "type": "nominal",
+                "scale": {
+                  "domain": ["A", "bee", "T"],
+                  "range": ["#0c5da5", "#00ff00", "#ff9500"]
+                },
+                "legend": null
+              },
+              "order": {
+                "field": "o",
+                "type": "quantitative"
+              },
+              "tooltip": [
+                {
+                  "field": "cat",
+                  "type": "nominal"
+                },
+                {
+                  "field": "val",
+                  "type": "quantitative",
+                  "format": ".4g"
+                },
+                {
+                  "field": "key",
+                  "type": "nominal",
+                  "title": "series"
+                }
+              ]
+            }
+          },
+          {
+            "data": {
+              "values": [
+                {
+                  "s": "T",
+                  "key": "T",
+                  "i": 0,
+                  "cat": "Cu",
+                  "val": 4
+                },
+                {
+                  "s": "T",
+                  "key": "T",
+                  "i": 1,
+                  "cat": "Ag",
+                  "val": 1
+                },
+                {
+                  "s": "T",
+                  "key": "T",
+                  "i": 2,
+                  "cat": "Au",
+                  "val": 4
+                }
+              ]
+            },
+            "mark": {
+              "type": "line",
+              "point": true,
+              "strokeWidth": 2,
+              "clip": true
+            },
+            "encoding": {
+              "x": {
+                "field": "cat",
+                "type": "nominal"
+              },
+              "y": {
+                "field": "val",
+                "type": "quantitative"
+              },
+              "color": {
+                "field": "key",
+                "type": "nominal",
+                "scale": {
+                  "domain": ["A", "bee", "T"],
+                  "range": ["#0c5da5", "#00ff00", "#ff9500"]
+                },
+                "legend": null
+              },
+              "detail": {
+                "field": "key",
+                "type": "nominal"
+              }
+            }
+          }
+        ],
+        "title": {
+          "text": "b   B",
+          "anchor": "start"
+        }
+      },
+      {
+        "width": 200,
+        "height": 160,
+        "data": {
+          "values": [
+            {
+              "id": "t1",
+              "label": "job1",
+              "start": "2024-01-01T00:00:00Z",
+              "end": "2024-01-02T00:00:00Z",
+              "group": "done",
+              "groupLabel": "Done",
+              "customdata": null
+            },
+            {
+              "id": "t2",
+              "label": "job2",
+              "start": "2024-01-01T00:00:00.000Z",
+              "end": "2024-01-02T00:00:00.000Z",
+              "group": "run",
+              "groupLabel": "run",
+              "customdata": {
+                "a": 1
+              }
+            },
+            {
+              "id": "t3",
+              "label": "job1",
+              "start": "2024-01-03T06:30:00.000Z",
+              "end": "2024-01-04T12:00:00.250Z",
+              "group": "queued",
+              "groupLabel": "queued",
+              "customdata": null
+            }
+          ]
+        },
+        "mark": {
+          "type": "bar",
+          "cornerRadius": 2,
+          "clip": true
+        },
+        "encoding": {
+          "x": {
+            "field": "start",
+            "type": "temporal",
+            "axis": {
+              "title": "time",
+              "format": "%b %d",
+              "tickCount": 4,
+              "grid": true
+            },
+            "title": null
+          },
+          "x2": {
+            "field": "end"
+          },
+          "y": {
+            "field": "label",
+            "type": "nominal",
+            "sort": ["job1", "job2"],
+            "scale": {
+              "paddingInner": 0.3571428571428571
+            },
+            "axis": {
+              "title": null
+            }
+          },
+          "color": {
+            "field": "groupLabel",
+            "type": "nominal",
+            "scale": {
+              "domain": ["run", "Done", "queued"],
+              "range": ["#0000aa", "#00aa00", "#a3a3a3"]
+            },
+            "legend": {
+              "title": null,
+              "orient": "bottom"
+            }
+          },
+          "opacity": {
+            "field": "group",
+            "type": "ordinal",
+            "scale": {
+              "domain": ["run", "done", "queued"],
+              "range": [1, 1, 0.4]
+            },
+            "legend": null
+          },
+          "tooltip": [
+            {
+              "field": "label",
+              "type": "nominal"
+            },
+            {
+              "field": "start",
+              "type": "temporal"
+            },
+            {
+              "field": "end",
+              "type": "temporal"
+            },
+            {
+              "field": "groupLabel",
+              "type": "nominal",
+              "title": "status"
+            }
+          ]
+        },
+        "title": {
+          "text": "c   G",
+          "anchor": "start"
+        }
+      }
+    ],
+    "resolve": {
+      "scale": {
+        "color": "independent"
+      }
+    }
+  },
+  "panels_grid": {
+    "$schema": "https://vega.github.io/schema/vega-lite/v6.json",
+    "config": {
+      "background": "transparent",
+      "font": "Times New Roman, Times, Nimbus Roman, STIXGeneral, Noto Sans CJK SC, Droid Sans Fallback, serif",
+      "padding": {
+        "left": 7,
+        "right": 7,
+        "top": 7,
+        "bottom": 7
+      },
+      "axis": {
+        "labelColor": "#000000",
+        "titleColor": "#000000",
+        "tickColor": "#000000",
+        "domainColor": "#000000",
+        "gridColor": "#cccccc",
+        "gridWidth": 0.5,
+        "labelFontSize": 9,
+        "titleFontSize": 10,
+        "labelFont": "Times New Roman, Times, Nimbus Roman, STIXGeneral, Noto Sans CJK SC, Droid Sans Fallback, serif",
+        "titleFont": "Times New Roman, Times, Nimbus Roman, STIXGeneral, Noto Sans CJK SC, Droid Sans Fallback, serif",
+        "titleFontStyle": "normal",
+        "labelFontStyle": "normal",
+        "titlePadding": 7,
+        "labelPadding": 4,
+        "grid": true,
+        "tickSize": 4,
+        "labelLimit": 200,
+        "titleLimit": 240,
+        "labelOverlap": true,
+        "labelFlush": true,
+        "labelAngle": 0
+      },
+      "legend": {
+        "labelColor": "#000000",
+        "titleColor": "#000000",
+        "labelFontSize": 9,
+        "titleFontSize": 9,
+        "labelFont": "Times New Roman, Times, Nimbus Roman, STIXGeneral, Noto Sans CJK SC, Droid Sans Fallback, serif",
+        "titleFont": "Times New Roman, Times, Nimbus Roman, STIXGeneral, Noto Sans CJK SC, Droid Sans Fallback, serif",
+        "symbolType": "circle",
+        "titleLimit": 160,
+        "labelLimit": 140,
+        "padding": 3,
+        "offset": 4,
+        "rowPadding": 2,
+        "columnPadding": 6,
+        "symbolSize": 40
+      },
+      "title": {
+        "color": "#000000",
+        "fontSize": 12,
+        "font": "Times New Roman, Times, Nimbus Roman, STIXGeneral, Noto Sans CJK SC, Droid Sans Fallback, serif",
+        "fontWeight": 600,
+        "fontStyle": "normal"
+      },
+      "text": {
+        "font": "Times New Roman, Times, Nimbus Roman, STIXGeneral, Noto Sans CJK SC, Droid Sans Fallback, serif",
+        "fontSize": 10,
+        "color": "#000000",
+        "fontStyle": "normal"
+      },
+      "view": {
+        "stroke": null,
+        "continuousWidth": 320,
+        "continuousHeight": 200
+      },
+      "line": {
+        "strokeWidth": 1
+      },
+      "point": {
+        "size": 36
+      },
+      "bar": {},
+      "range": {
+        "category": [
+          "#0c5da5",
+          "#00b945",
+          "#ff9500",
+          "#ff2c00",
+          "#845b97",
+          "#474747",
+          "#9e9e9e"
+        ],
+        "ramp": {
+          "scheme": "viridis"
+        },
+        "diverging": {
+          "scheme": "RdBu"
+        }
+      }
+    },
+    "title": {
+      "text": "",
+      "subtitle": "sub",
+      "anchor": "start"
+    },
+    "vconcat": [
+      {
+        "concat": [
+          {
+            "width": 480,
+            "height": 300,
+            "data": {
+              "values": [
+                {
+                  "s": "A",
+                  "key": "A",
+                  "i": 0,
+                  "x": 1,
+                  "y": 3,
+                  "bandLow": 2,
+                  "bandHigh": 4,
+                  "xerrLow": 0.9,
+                  "xerrHigh": 1.1
+                },
+                {
+                  "s": "A",
+                  "key": "A",
+                  "i": 1,
+                  "x": 2,
+                  "y": 5,
+                  "bandLow": 4,
+                  "bandHigh": 6,
+                  "xerrLow": 1.8,
+                  "xerrHigh": 2.2
+                },
+                {
+                  "s": "A",
+                  "key": "A",
+                  "i": 2,
+                  "x": 3,
+                  "y": 4,
+                  "bandLow": 2,
+                  "bandHigh": 6,
+                  "xerrLow": 2.9,
+                  "xerrHigh": 3.1
+                },
+                {
+                  "s": "B",
+                  "key": "B",
+                  "i": 0,
+                  "x": 1,
+                  "y": 1,
+                  "yerrLow": 0.5,
+                  "yerrHigh": 1.5
+                },
+                {
+                  "s": "B",
+                  "key": "B",
+                  "i": 1,
+                  "x": 2,
+                  "y": 2,
+                  "yerrLow": 1.5,
+                  "yerrHigh": 2.5
+                },
+                {
+                  "s": "B",
+                  "key": "B",
+                  "i": 2,
+                  "x": 3,
+                  "y": 2,
+                  "yerrLow": 1,
+                  "yerrHigh": 3
+                }
+              ]
+            },
+            "encoding": {
+              "x": {
+                "field": "x",
+                "type": "quantitative",
+                "axis": {
+                  "title": null,
+                  "grid": true
+                },
+                "scale": {
+                  "type": "linear",
+                  "zero": false,
+                  "nice": true
+                }
+              },
+              "y": {
+                "field": "y",
+                "type": "quantitative",
+                "axis": {
+                  "title": null,
+                  "grid": true
+                },
+                "scale": {
+                  "type": "linear",
+                  "zero": false,
+                  "nice": true
+                }
+              }
+            },
+            "layer": [
+              {
+                "transform": [
+                  {
+                    "filter": {
+                      "field": "bandLow",
+                      "valid": true
+                    }
+                  }
+                ],
+                "mark": {
+                  "type": "area",
+                  "clip": true,
+                  "opacity": 0.2
+                },
+                "encoding": {
+                  "y": {
+                    "field": "bandLow",
+                    "type": "quantitative",
+                    "stack": null
+                  },
+                  "y2": {
+                    "field": "bandHigh"
+                  },
+                  "color": {
+                    "field": "key",
+                    "type": "nominal",
+                    "scale": {
+                      "domain": ["A", "B"],
+                      "range": ["#0c5da5", "#00b945"]
+                    },
+                    "legend": {
+                      "title": null,
+                      "symbolOpacity": 1
+                    }
+                  },
+                  "detail": {
+                    "field": "s",
+                    "type": "nominal"
+                  }
+                }
+              },
+              {
+                "transform": [
+                  {
+                    "filter": {
+                      "field": "xerrLow",
+                      "valid": true
+                    }
+                  }
+                ],
+                "mark": {
+                  "type": "rule",
+                  "clip": true
+                },
+                "encoding": {
+                  "x": {
+                    "field": "xerrLow",
+                    "type": "quantitative",
+                    "stack": null
+                  },
+                  "x2": {
+                    "field": "xerrHigh"
+                  },
+                  "color": {
+                    "field": "key",
+                    "type": "nominal",
+                    "scale": {
+                      "domain": ["A", "B"],
+                      "range": ["#0c5da5", "#00b945"]
+                    },
+                    "legend": {
+                      "title": null,
+                      "symbolOpacity": 1
+                    }
+                  }
+                }
+              },
+              {
+                "transform": [
+                  {
+                    "filter": {
+                      "field": "yerrLow",
+                      "valid": true
+                    }
+                  }
+                ],
+                "mark": {
+                  "type": "rule",
+                  "clip": true
+                },
+                "encoding": {
+                  "y": {
+                    "field": "yerrLow",
+                    "type": "quantitative",
+                    "stack": null
+                  },
+                  "y2": {
+                    "field": "yerrHigh"
+                  },
+                  "color": {
+                    "field": "key",
+                    "type": "nominal",
+                    "scale": {
+                      "domain": ["A", "B"],
+                      "range": ["#0c5da5", "#00b945"]
+                    },
+                    "legend": {
+                      "title": null,
+                      "symbolOpacity": 1
+                    }
+                  }
+                }
+              },
+              {
+                "mark": {
+                  "type": "line",
+                  "interpolate": "linear",
+                  "clip": true,
+                  "strokeWidth": 1,
+                  "opacity": 1
+                },
+                "encoding": {
+                  "color": {
+                    "field": "key",
+                    "type": "nominal",
+                    "scale": {
+                      "domain": ["A", "B"],
+                      "range": ["#0c5da5", "#00b945"]
+                    },
+                    "legend": {
+                      "title": null,
+                      "symbolOpacity": 1
+                    }
+                  },
+                  "detail": {
+                    "field": "s",
+                    "type": "nominal"
+                  }
+                }
+              },
+              {
+                "transform": [
+                  {
+                    "filter": {
+                      "field": "key",
+                      "oneOf": []
+                    }
+                  }
+                ],
+                "mark": {
+                  "type": "point",
+                  "filled": true,
+                  "size": 36,
+                  "clip": true
+                },
+                "encoding": {
+                  "color": {
+                    "field": "key",
+                    "type": "nominal",
+                    "scale": {
+                      "domain": ["A", "B"],
+                      "range": ["#0c5da5", "#00b945"]
+                    },
+                    "legend": {
+                      "title": null,
+                      "symbolOpacity": 1
+                    }
+                  }
+                }
+              },
+              {
+                "mark": {
+                  "type": "point",
+                  "opacity": 0,
+                  "size": 160,
+                  "clip": true
+                },
+                "encoding": {
+                  "color": {
+                    "field": "key",
+                    "type": "nominal",
+                    "scale": {
+                      "domain": ["A", "B"],
+                      "range": ["#0c5da5", "#00b945"]
+                    },
+                    "legend": {
+                      "title": null,
+                      "symbolOpacity": 1
+                    }
+                  },
+                  "tooltip": [
+                    {
+                      "field": "key",
+                      "type": "nominal",
+                      "title": "series"
+                    },
+                    {
+                      "field": "x",
+                      "type": "quantitative",
+                      "format": ".4g"
+                    },
+                    {
+                      "field": "y",
+                      "type": "quantitative",
+                      "format": ".4g"
+                    }
+                  ]
+                }
+              }
+            ],
+            "title": {
+              "text": "a   L",
+              "anchor": "start"
+            }
+          },
+          {
+            "width": 320,
+            "height": 300,
+            "layer": [
+              {
+                "data": {
+                  "values": [
+                    {
+                      "s": "A",
+                      "key": "A",
+                      "i": 0,
+                      "cat": "Cu",
+                      "val": 1,
+                      "o": 0
+                    },
+                    {
+                      "s": "A",
+                      "key": "A",
+                      "i": 1,
+                      "cat": "Ag",
+                      "val": 2,
+                      "o": 0
+                    },
+                    {
+                      "s": "A",
+                      "key": "A",
+                      "i": 2,
+                      "cat": "Au",
+                      "val": 3,
+                      "o": 0
+                    },
+                    {
+                      "s": "B",
+                      "key": "bee",
+                      "i": 0,
+                      "cat": "Cu",
+                      "val": 3,
+                      "o": 1
+                    },
+                    {
+                      "s": "B",
+                      "key": "bee",
+                      "i": 1,
+                      "cat": "Ag",
+                      "val": -1,
+                      "o": 1
+                    },
+                    {
+                      "s": "B",
+                      "key": "bee",
+                      "i": 2,
+                      "cat": "Au",
+                      "val": 1,
+                      "o": 1
+                    }
+                  ]
+                },
+                "mark": {
+                  "type": "bar",
+                  "clip": true
+                },
+                "encoding": {
+                  "x": {
+                    "field": "cat",
+                    "type": "nominal",
+                    "sort": null,
+                    "axis": {
+                      "title": "metal",
+                      "grid": true
+                    },
+                    "scale": {
+                      "paddingInner": 0.2
+                    }
+                  },
+                  "y": {
+                    "field": "val",
+                    "type": "quantitative",
+                    "axis": {
+                      "title": "E",
+                      "format": ".2f",
+                      "tickCount": 5,
+                      "grid": true
+                    },
+                    "stack": true
+                  },
+                  "color": {
+                    "field": "key",
+                    "type": "nominal",
+                    "scale": {
+                      "domain": ["A", "bee", "T"],
+                      "range": ["#0c5da5", "#00ff00", "#ff9500"]
+                    },
+                    "legend": null
+                  },
+                  "order": {
+                    "field": "o",
+                    "type": "quantitative"
+                  },
+                  "tooltip": [
+                    {
+                      "field": "cat",
+                      "type": "nominal"
+                    },
+                    {
+                      "field": "val",
+                      "type": "quantitative",
+                      "format": ".4g"
+                    },
+                    {
+                      "field": "key",
+                      "type": "nominal",
+                      "title": "series"
+                    }
+                  ]
+                }
+              },
+              {
+                "data": {
+                  "values": [
+                    {
+                      "s": "T",
+                      "key": "T",
+                      "i": 0,
+                      "cat": "Cu",
+                      "val": 4
+                    },
+                    {
+                      "s": "T",
+                      "key": "T",
+                      "i": 1,
+                      "cat": "Ag",
+                      "val": 1
+                    },
+                    {
+                      "s": "T",
+                      "key": "T",
+                      "i": 2,
+                      "cat": "Au",
+                      "val": 4
+                    }
+                  ]
+                },
+                "mark": {
+                  "type": "line",
+                  "point": true,
+                  "strokeWidth": 2,
+                  "clip": true
+                },
+                "encoding": {
+                  "x": {
+                    "field": "cat",
+                    "type": "nominal"
+                  },
+                  "y": {
+                    "field": "val",
+                    "type": "quantitative"
+                  },
+                  "color": {
+                    "field": "key",
+                    "type": "nominal",
+                    "scale": {
+                      "domain": ["A", "bee", "T"],
+                      "range": ["#0c5da5", "#00ff00", "#ff9500"]
+                    },
+                    "legend": null
+                  },
+                  "detail": {
+                    "field": "key",
+                    "type": "nominal"
+                  }
+                }
+              }
+            ],
+            "title": {
+              "text": "b   B",
+              "anchor": "start"
+            }
+          },
+          {
+            "width": 320,
+            "height": 160,
+            "data": {
+              "values": [
+                {
+                  "id": "t1",
+                  "label": "job1",
+                  "start": "2024-01-01T00:00:00Z",
+                  "end": "2024-01-02T00:00:00Z",
+                  "group": "done",
+                  "groupLabel": "Done",
+                  "customdata": null
+                },
+                {
+                  "id": "t2",
+                  "label": "job2",
+                  "start": "2024-01-01T00:00:00.000Z",
+                  "end": "2024-01-02T00:00:00.000Z",
+                  "group": "run",
+                  "groupLabel": "run",
+                  "customdata": {
+                    "a": 1
+                  }
+                },
+                {
+                  "id": "t3",
+                  "label": "job1",
+                  "start": "2024-01-03T06:30:00.000Z",
+                  "end": "2024-01-04T12:00:00.250Z",
+                  "group": "queued",
+                  "groupLabel": "queued",
+                  "customdata": null
+                }
+              ]
+            },
+            "mark": {
+              "type": "bar",
+              "cornerRadius": 2,
+              "clip": true
+            },
+            "encoding": {
+              "x": {
+                "field": "start",
+                "type": "temporal",
+                "axis": {
+                  "title": "time",
+                  "format": "%b %d",
+                  "tickCount": 4,
+                  "grid": true
+                },
+                "title": null
+              },
+              "x2": {
+                "field": "end"
+              },
+              "y": {
+                "field": "label",
+                "type": "nominal",
+                "sort": ["job1", "job2"],
+                "scale": {
+                  "paddingInner": 0.3571428571428571
+                },
+                "axis": {
+                  "title": null
+                }
+              },
+              "color": {
+                "field": "groupLabel",
+                "type": "nominal",
+                "scale": {
+                  "domain": ["run", "Done", "queued"],
+                  "range": ["#0000aa", "#00aa00", "#a3a3a3"]
+                },
+                "legend": {
+                  "title": null,
+                  "orient": "bottom"
+                }
+              },
+              "opacity": {
+                "field": "group",
+                "type": "ordinal",
+                "scale": {
+                  "domain": ["run", "done", "queued"],
+                  "range": [1, 1, 0.4]
+                },
+                "legend": null
+              },
+              "tooltip": [
+                {
+                  "field": "label",
+                  "type": "nominal"
+                },
+                {
+                  "field": "start",
+                  "type": "temporal"
+                },
+                {
+                  "field": "end",
+                  "type": "temporal"
+                },
+                {
+                  "field": "groupLabel",
+                  "type": "nominal",
+                  "title": "status"
+                }
+              ]
+            },
+            "title": {
+              "text": "c   G",
+              "anchor": "start"
+            }
+          }
+        ],
+        "resolve": {
+          "scale": {
+            "color": "independent"
+          }
+        },
+        "columns": 2
+      },
+      {
+        "width": 320,
+        "height": 14,
+        "data": {
+          "values": [{}]
+        },
+        "mark": {
+          "type": "text",
+          "align": "left",
+          "x": 0,
+          "text": "cap"
+        }
+      }
+    ]
+  },
+  "config_molplot_light": {
+    "background": "transparent",
+    "font": "Times New Roman, Times, Nimbus Roman, STIXGeneral, Noto Sans CJK SC, Droid Sans Fallback, serif",
+    "padding": {
+      "left": 7,
+      "right": 7,
+      "top": 7,
+      "bottom": 7
+    },
+    "axis": {
+      "labelColor": "#000000",
+      "titleColor": "#000000",
+      "tickColor": "#000000",
+      "domainColor": "#000000",
+      "gridColor": "#cccccc",
+      "gridWidth": 0.5,
+      "labelFontSize": 9,
+      "titleFontSize": 10,
+      "labelFont": "Times New Roman, Times, Nimbus Roman, STIXGeneral, Noto Sans CJK SC, Droid Sans Fallback, serif",
+      "titleFont": "Times New Roman, Times, Nimbus Roman, STIXGeneral, Noto Sans CJK SC, Droid Sans Fallback, serif",
+      "titleFontStyle": "normal",
+      "labelFontStyle": "normal",
+      "titlePadding": 7,
+      "labelPadding": 4,
+      "grid": true,
+      "tickSize": 4,
+      "labelLimit": 200,
+      "titleLimit": 240,
+      "labelOverlap": true,
+      "labelFlush": true,
+      "labelAngle": 0
+    },
+    "legend": {
+      "labelColor": "#000000",
+      "titleColor": "#000000",
+      "labelFontSize": 9,
+      "titleFontSize": 9,
+      "labelFont": "Times New Roman, Times, Nimbus Roman, STIXGeneral, Noto Sans CJK SC, Droid Sans Fallback, serif",
+      "titleFont": "Times New Roman, Times, Nimbus Roman, STIXGeneral, Noto Sans CJK SC, Droid Sans Fallback, serif",
+      "symbolType": "circle",
+      "titleLimit": 160,
+      "labelLimit": 140,
+      "padding": 3,
+      "offset": 4,
+      "rowPadding": 2,
+      "columnPadding": 6,
+      "symbolSize": 40
+    },
+    "title": {
+      "color": "#000000",
+      "fontSize": 12,
+      "font": "Times New Roman, Times, Nimbus Roman, STIXGeneral, Noto Sans CJK SC, Droid Sans Fallback, serif",
+      "fontWeight": 600,
+      "fontStyle": "normal"
+    },
+    "text": {
+      "font": "Times New Roman, Times, Nimbus Roman, STIXGeneral, Noto Sans CJK SC, Droid Sans Fallback, serif",
+      "fontSize": 10,
+      "color": "#000000",
+      "fontStyle": "normal"
+    },
+    "view": {
+      "stroke": null,
+      "continuousWidth": 320,
+      "continuousHeight": 200
+    },
+    "line": {
+      "strokeWidth": 1
+    },
+    "point": {
+      "size": 36
+    },
+    "bar": {},
+    "range": {
+      "category": [
+        "#0c5da5",
+        "#00b945",
+        "#ff9500",
+        "#ff2c00",
+        "#845b97",
+        "#474747",
+        "#9e9e9e"
+      ],
+      "ramp": {
+        "scheme": "viridis"
+      },
+      "diverging": {
+        "scheme": "RdBu"
+      }
+    }
+  },
+  "config_molplot_dark": {
+    "background": "transparent",
+    "font": "Times New Roman, Times, Nimbus Roman, STIXGeneral, Noto Sans CJK SC, Droid Sans Fallback, serif",
+    "padding": {
+      "left": 7,
+      "right": 7,
+      "top": 7,
+      "bottom": 7
+    },
+    "axis": {
+      "labelColor": "#e5e5e5",
+      "titleColor": "#e5e5e5",
+      "tickColor": "#e5e5e5",
+      "domainColor": "#e5e5e5",
+      "gridColor": "#444444",
+      "gridWidth": 0.5,
+      "labelFontSize": 9,
+      "titleFontSize": 10,
+      "labelFont": "Times New Roman, Times, Nimbus Roman, STIXGeneral, Noto Sans CJK SC, Droid Sans Fallback, serif",
+      "titleFont": "Times New Roman, Times, Nimbus Roman, STIXGeneral, Noto Sans CJK SC, Droid Sans Fallback, serif",
+      "titleFontStyle": "normal",
+      "labelFontStyle": "normal",
+      "titlePadding": 7,
+      "labelPadding": 4,
+      "grid": true,
+      "tickSize": 4,
+      "labelLimit": 200,
+      "titleLimit": 240,
+      "labelOverlap": true,
+      "labelFlush": true,
+      "labelAngle": 0
+    },
+    "legend": {
+      "labelColor": "#e5e5e5",
+      "titleColor": "#e5e5e5",
+      "labelFontSize": 9,
+      "titleFontSize": 9,
+      "labelFont": "Times New Roman, Times, Nimbus Roman, STIXGeneral, Noto Sans CJK SC, Droid Sans Fallback, serif",
+      "titleFont": "Times New Roman, Times, Nimbus Roman, STIXGeneral, Noto Sans CJK SC, Droid Sans Fallback, serif",
+      "symbolType": "circle",
+      "titleLimit": 160,
+      "labelLimit": 140,
+      "padding": 3,
+      "offset": 4,
+      "rowPadding": 2,
+      "columnPadding": 6,
+      "symbolSize": 40
+    },
+    "title": {
+      "color": "#e5e5e5",
+      "fontSize": 12,
+      "font": "Times New Roman, Times, Nimbus Roman, STIXGeneral, Noto Sans CJK SC, Droid Sans Fallback, serif",
+      "fontWeight": 600,
+      "fontStyle": "normal"
+    },
+    "text": {
+      "font": "Times New Roman, Times, Nimbus Roman, STIXGeneral, Noto Sans CJK SC, Droid Sans Fallback, serif",
+      "fontSize": 10,
+      "color": "#e5e5e5",
+      "fontStyle": "normal"
+    },
+    "view": {
+      "stroke": null,
+      "continuousWidth": 320,
+      "continuousHeight": 200
+    },
+    "line": {
+      "strokeWidth": 1
+    },
+    "point": {
+      "size": 36
+    },
+    "bar": {},
+    "range": {
+      "category": [
+        "#0c5da5",
+        "#00b945",
+        "#ff9500",
+        "#ff2c00",
+        "#845b97",
+        "#474747",
+        "#9e9e9e"
+      ],
+      "ramp": {
+        "scheme": "viridis"
+      },
+      "diverging": {
+        "scheme": "RdBu"
+      }
+    }
+  },
+  "config_molplot-paper_light": {
+    "background": "transparent",
+    "font": "Times New Roman, Times, Nimbus Roman, STIXGeneral, Noto Sans CJK SC, Droid Sans Fallback, serif",
+    "padding": {
+      "left": 7,
+      "right": 7,
+      "top": 7,
+      "bottom": 7
+    },
+    "axis": {
+      "labelColor": "#000000",
+      "titleColor": "#000000",
+      "tickColor": "#000000",
+      "domainColor": "#000000",
+      "gridColor": "#cccccc",
+      "gridWidth": 0.5,
+      "labelFontSize": 8,
+      "titleFontSize": 9,
+      "labelFont": "Times New Roman, Times, Nimbus Roman, STIXGeneral, Noto Sans CJK SC, Droid Sans Fallback, serif",
+      "titleFont": "Times New Roman, Times, Nimbus Roman, STIXGeneral, Noto Sans CJK SC, Droid Sans Fallback, serif",
+      "titleFontStyle": "normal",
+      "labelFontStyle": "normal",
+      "titlePadding": 7,
+      "labelPadding": 4,
+      "grid": true,
+      "tickSize": 4,
+      "labelLimit": 200,
+      "titleLimit": 240,
+      "labelOverlap": true,
+      "labelFlush": true,
+      "labelAngle": 0
+    },
+    "legend": {
+      "labelColor": "#000000",
+      "titleColor": "#000000",
+      "labelFontSize": 8,
+      "titleFontSize": 8,
+      "labelFont": "Times New Roman, Times, Nimbus Roman, STIXGeneral, Noto Sans CJK SC, Droid Sans Fallback, serif",
+      "titleFont": "Times New Roman, Times, Nimbus Roman, STIXGeneral, Noto Sans CJK SC, Droid Sans Fallback, serif",
+      "symbolType": "circle",
+      "titleLimit": 160,
+      "labelLimit": 140,
+      "padding": 3,
+      "offset": 4,
+      "rowPadding": 2,
+      "columnPadding": 6,
+      "symbolSize": 40
+    },
+    "title": {
+      "color": "#000000",
+      "fontSize": 10,
+      "font": "Times New Roman, Times, Nimbus Roman, STIXGeneral, Noto Sans CJK SC, Droid Sans Fallback, serif",
+      "fontWeight": 600,
+      "fontStyle": "normal"
+    },
+    "text": {
+      "font": "Times New Roman, Times, Nimbus Roman, STIXGeneral, Noto Sans CJK SC, Droid Sans Fallback, serif",
+      "fontSize": 9,
+      "color": "#000000",
+      "fontStyle": "normal"
+    },
+    "view": {
+      "stroke": null,
+      "continuousWidth": 320,
+      "continuousHeight": 200
+    },
+    "line": {
+      "strokeWidth": 1
+    },
+    "point": {
+      "size": 9
+    },
+    "bar": {},
+    "range": {
+      "category": [
+        "#0c5da5",
+        "#00b945",
+        "#ff9500",
+        "#ff2c00",
+        "#845b97",
+        "#474747",
+        "#9e9e9e"
+      ],
+      "ramp": {
+        "scheme": "viridis"
+      },
+      "diverging": {
+        "scheme": "RdBu"
+      }
+    }
+  },
+  "config_molplot-paper_dark": {
+    "background": "transparent",
+    "font": "Times New Roman, Times, Nimbus Roman, STIXGeneral, Noto Sans CJK SC, Droid Sans Fallback, serif",
+    "padding": {
+      "left": 7,
+      "right": 7,
+      "top": 7,
+      "bottom": 7
+    },
+    "axis": {
+      "labelColor": "#e5e5e5",
+      "titleColor": "#e5e5e5",
+      "tickColor": "#e5e5e5",
+      "domainColor": "#e5e5e5",
+      "gridColor": "#444444",
+      "gridWidth": 0.5,
+      "labelFontSize": 8,
+      "titleFontSize": 9,
+      "labelFont": "Times New Roman, Times, Nimbus Roman, STIXGeneral, Noto Sans CJK SC, Droid Sans Fallback, serif",
+      "titleFont": "Times New Roman, Times, Nimbus Roman, STIXGeneral, Noto Sans CJK SC, Droid Sans Fallback, serif",
+      "titleFontStyle": "normal",
+      "labelFontStyle": "normal",
+      "titlePadding": 7,
+      "labelPadding": 4,
+      "grid": true,
+      "tickSize": 4,
+      "labelLimit": 200,
+      "titleLimit": 240,
+      "labelOverlap": true,
+      "labelFlush": true,
+      "labelAngle": 0
+    },
+    "legend": {
+      "labelColor": "#e5e5e5",
+      "titleColor": "#e5e5e5",
+      "labelFontSize": 8,
+      "titleFontSize": 8,
+      "labelFont": "Times New Roman, Times, Nimbus Roman, STIXGeneral, Noto Sans CJK SC, Droid Sans Fallback, serif",
+      "titleFont": "Times New Roman, Times, Nimbus Roman, STIXGeneral, Noto Sans CJK SC, Droid Sans Fallback, serif",
+      "symbolType": "circle",
+      "titleLimit": 160,
+      "labelLimit": 140,
+      "padding": 3,
+      "offset": 4,
+      "rowPadding": 2,
+      "columnPadding": 6,
+      "symbolSize": 40
+    },
+    "title": {
+      "color": "#e5e5e5",
+      "fontSize": 10,
+      "font": "Times New Roman, Times, Nimbus Roman, STIXGeneral, Noto Sans CJK SC, Droid Sans Fallback, serif",
+      "fontWeight": 600,
+      "fontStyle": "normal"
+    },
+    "text": {
+      "font": "Times New Roman, Times, Nimbus Roman, STIXGeneral, Noto Sans CJK SC, Droid Sans Fallback, serif",
+      "fontSize": 9,
+      "color": "#e5e5e5",
+      "fontStyle": "normal"
+    },
+    "view": {
+      "stroke": null,
+      "continuousWidth": 320,
+      "continuousHeight": 200
+    },
+    "line": {
+      "strokeWidth": 1
+    },
+    "point": {
+      "size": 9
+    },
+    "bar": {},
+    "range": {
+      "category": [
+        "#0c5da5",
+        "#00b945",
+        "#ff9500",
+        "#ff2c00",
+        "#845b97",
+        "#474747",
+        "#9e9e9e"
+      ],
+      "ramp": {
+        "scheme": "viridis"
+      },
+      "diverging": {
+        "scheme": "RdBu"
+      }
+    }
+  },
+  "config_scaled": {
+    "background": "transparent",
+    "font": "Times New Roman, Times, Nimbus Roman, STIXGeneral, Noto Sans CJK SC, Droid Sans Fallback, serif",
+    "padding": {
+      "left": 8,
+      "right": 8,
+      "top": 8,
+      "bottom": 8
+    },
+    "axis": {
+      "labelColor": "#000000",
+      "titleColor": "#000000",
+      "tickColor": "#000000",
+      "domainColor": "#000000",
+      "gridColor": "#cccccc",
+      "gridWidth": 0.5,
+      "labelFontSize": 12.2,
+      "titleFontSize": 13.5,
+      "labelFont": "Times New Roman, Times, Nimbus Roman, STIXGeneral, Noto Sans CJK SC, Droid Sans Fallback, serif",
+      "titleFont": "Times New Roman, Times, Nimbus Roman, STIXGeneral, Noto Sans CJK SC, Droid Sans Fallback, serif",
+      "titleFontStyle": "normal",
+      "labelFontStyle": "normal",
+      "titlePadding": 9,
+      "labelPadding": 5,
+      "grid": true,
+      "tickSize": 4,
+      "labelLimit": 270,
+      "titleLimit": 324,
+      "labelOverlap": true,
+      "labelFlush": true,
+      "labelAngle": 0
+    },
+    "legend": {
+      "labelColor": "#000000",
+      "titleColor": "#000000",
+      "labelFontSize": 12.2,
+      "titleFontSize": 12.2,
+      "labelFont": "Times New Roman, Times, Nimbus Roman, STIXGeneral, Noto Sans CJK SC, Droid Sans Fallback, serif",
+      "titleFont": "Times New Roman, Times, Nimbus Roman, STIXGeneral, Noto Sans CJK SC, Droid Sans Fallback, serif",
+      "symbolType": "circle",
+      "titleLimit": 216,
+      "labelLimit": 189,
+      "padding": 4,
+      "offset": 5,
+      "rowPadding": 3,
+      "columnPadding": 8,
+      "symbolSize": 54
+    },
+    "title": {
+      "color": "#000000",
+      "fontSize": 16.2,
+      "font": "Times New Roman, Times, Nimbus Roman, STIXGeneral, Noto Sans CJK SC, Droid Sans Fallback, serif",
+      "fontWeight": 600,
+      "fontStyle": "normal"
+    },
+    "text": {
+      "font": "Times New Roman, Times, Nimbus Roman, STIXGeneral, Noto Sans CJK SC, Droid Sans Fallback, serif",
+      "fontSize": 13.5,
+      "color": "#000000",
+      "fontStyle": "normal"
+    },
+    "view": {
+      "stroke": null,
+      "continuousWidth": 320,
+      "continuousHeight": 200
+    },
+    "line": {
+      "strokeWidth": 1
+    },
+    "point": {
+      "size": 36
+    },
+    "bar": {},
+    "range": {
+      "category": [
+        "#0c5da5",
+        "#00b945",
+        "#ff9500",
+        "#ff2c00",
+        "#845b97",
+        "#474747",
+        "#9e9e9e"
+      ],
+      "ramp": {
+        "scheme": "viridis"
+      },
+      "diverging": {
+        "scheme": "RdBu"
+      }
+    }
+  }
+}

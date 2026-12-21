@@ -94,7 +94,7 @@ def test_style_reload_keeps_property_edits_and_undo_redo(tmp_path):
 
 
 def test_workbench_style_overrides_the_scripts_own_preset(tmp_path):
-    session = _session(tmp_path, prelude='import molplot\nmolplot.use("molplot-paper")')
+    session = _session(tmp_path, prelude='import molplot\nmolplot.style.use("molplot-paper")')
     styled = _style(session, "custom", "custom", rc={"lineWidth": 3, "labelSize": 20})
     assert styled["ok"], styled
     ax = _axes(session)[0]
@@ -103,7 +103,7 @@ def test_workbench_style_overrides_the_scripts_own_preset(tmp_path):
 
 
 def test_script_style_keeps_the_scripts_own_preset(tmp_path):
-    session = _session(tmp_path, prelude='import molplot\nmolplot.use("molplot-paper")')
+    session = _session(tmp_path, prelude='import molplot\nmolplot.style.use("molplot-paper")')
     paper_width = _axes(session)[0].lines[1].get_linewidth()
     _style(session, "custom", "custom", rc={"lineWidth": 3})
     restored = _style(session, "script", "script")
@@ -179,3 +179,19 @@ def test_restore_discards_edits_and_undo_brings_them_back(tmp_path):
     undone = session.apply({"type": "undo", "baseRevision": session.engine.revision()}, "u")
     assert undone["ok"], undone
     assert to_hex(_axes(session)[0].lines[0].get_color()) == "#ff0000"
+
+
+def test_documents_that_named_a_series_generically_still_reopen(tmp_path):
+    session = _session(tmp_path)
+    node = _node(session, "series", "A")
+    _set(session, node, "stroke", "color", "#ff0000")
+    # Before series kept their own names, unlabelled ones were "Series" or "_child0".
+    for old in ("Series", "_child0"):
+        legacy = []
+        for edit in session.document()["edits"]:
+            target = [list(part) for part in edit["target"]]
+            target[-1][1] = old
+            legacy.append({**edit, "target": target})
+        reopened = _session(tmp_path)
+        reopened.replay(legacy)
+        assert to_hex(_axes(reopened)[0].lines[0].get_color()) == "#ff0000"

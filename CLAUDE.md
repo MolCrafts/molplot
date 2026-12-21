@@ -128,7 +128,7 @@ Each package's `dist/` is for publish only.
 
 - **The unified preset is injected as the renderer's native theme, never
   hardcoded.** TS: `vegaConfig(theme)` → Vega-Lite `config`. Python:
-  `rc_params()` layered on the scienceplots base named by
+  `preset.rc_params()` layered on the scienceplots base named by
   `preset.sciencePlotsBase`. Both read from the same tokens.
 
 - **Preserve the npm public API.** `@molcrafts/molplot` is consumed downstream
@@ -157,12 +157,18 @@ Each package's `dist/` is for publish only.
 - `engines/vega/` — VegaEngine (Vega-Lite spec is execution authority).
 
 **Python (`python/src/molplot/`)**
-- `preset.py` — tokens → `rcParams`; `style.py` — `use()` / `style()` compose
-  scienceplots base + overlay, and register the `.mplstyle` files.
+- `__init__.py` — `import molplot as plt` is a `matplotlib.pyplot` drop-in: a
+  name molplot does not define falls through to pyplot, then matplotlib. A
+  molplot name must not shadow a pyplot/matplotlib one with another meaning
+  (`tests/test_pyplot_dropin.py`); only `figure`/`subplots`/`subplot_mosaic`
+  differ, by journal defaults.
+- `preset.py` — tokens → `rcParams`; `styles.py` — registers each preset as a
+  matplotlib style (`molplot`, `molplot-paper`, `-dark`), scienceplots base +
+  overlay, so `molplot.style.use(name)` is matplotlib's own call.
 - `specs.py` — Vega-Lite spec builders (mirror of `specs.ts`, self-contained
   inline data).
 - `render.py` — VL→matplotlib translator (line/scatter/bar/gantt).
-- `charts.py` — one-call `line`/`scatter`/`bar`/`gantt` (spec + render).
+- `charts.py` — one-call `charts.line`/`scatter`/`bar`/`gantt` (spec + render).
 - `convert.py` — optional exact web-parity export via `vl-convert`.
 - `semantic/` — generated editor types + Engine protocol (no matplotlib import).
 - `engines/matplotlib/` — MatplotlibEngine (live Figure is execution authority).

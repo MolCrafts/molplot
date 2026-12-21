@@ -60,6 +60,59 @@ describe("pickArtist", () => {
     expect(hit?.node.id).toBe("figure/0/panel/0/axis/x");
   });
 
+  it("selects a drawn series from a click on one of its error bars", () => {
+    const element = host(markers);
+    for (const group of element.querySelectorAll("g")) {
+      Object.assign(group, {
+        getScreenCTM: () => ({ a: 1, b: 0, c: 0, d: 1, e: 0, f: 0 }),
+      });
+    }
+    const bar = { x: 0.695, y: 0.55, w: 0.01, h: 0.2 };
+    const extras = { "figure/0/panel/0/series/0": [bar] };
+    const onBar = pickArtist(
+      root,
+      element,
+      page,
+      { clientX: 700, clientY: 600 },
+      extras,
+    );
+    expect(onBar?.node.id).toBe("figure/0/panel/0/series/0");
+    const beside = pickArtist(
+      root,
+      element,
+      page,
+      { clientX: 760, clientY: 600 },
+      extras,
+    );
+    expect(beside?.node.id).toBe("figure/0/panel/0");
+  });
+
+  it("selects a bar series only on its bars", () => {
+    const bars = {
+      "figure/0/panel/0/series/0": [
+        { x: 0.2, y: 0.5, w: 0.1, h: 0.3 },
+        { x: 0.5, y: 0.3, w: 0.1, h: 0.5 },
+      ],
+    };
+    const svg = host("<svg xmlns='http://www.w3.org/2000/svg'></svg>");
+    const onBar = pickArtist(
+      root,
+      svg,
+      page,
+      { clientX: 550, clientY: 600 },
+      bars,
+    );
+    expect(onBar?.node.id).toBe("figure/0/panel/0/series/0");
+    const gap = pickArtist(
+      root,
+      svg,
+      page,
+      { clientX: 400, clientY: 700 },
+      bars,
+    );
+    expect(gap?.node.id).toBe("figure/0/panel/0");
+  });
+
   it("does not select a marker-only series from empty plot area", () => {
     const element = host(markers);
     for (const group of element.querySelectorAll("g")) {

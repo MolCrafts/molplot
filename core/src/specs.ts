@@ -169,7 +169,7 @@ export function lineSpec(
   });
 
   const { width, height } = size(spec);
-  const colorEnc = {
+  const colorEnc: Row = {
     field: "key",
     type: "nominal",
     scale: { domain: keys, range: colors },
@@ -238,6 +238,9 @@ export function lineSpec(
   const extraLayers = Object.keys(extras)
     .sort()
     .map((k) => extras[k]);
+  // The legend draws its symbols from the first layer, a pale band or rule.
+  if (extraLayers.length && config.showLegend)
+    colorEnc.legend = { title: null, symbolOpacity: 1 };
   return clean({
     $schema: VL_SCHEMA,
     config: vegaConfig(theme),
@@ -403,8 +406,9 @@ export function scatterSpec(
 
 function barRows(config: BarChartConfig): Record<string, unknown>[] {
   const out: Record<string, unknown>[] = [];
-  for (const s of config.series) {
-    if ((s.type ?? "bar") !== "bar") continue;
+  const stack = (config.mode ?? "group") === "stack";
+  config.series.forEach((s, o) => {
+    if ((s.type ?? "bar") !== "bar") return;
     const key = s.label ?? s.id;
     s.points.forEach((p, i) => {
       out.push({
@@ -415,9 +419,11 @@ function barRows(config: BarChartConfig): Record<string, unknown>[] {
         val: p.y,
         text: p.text,
         customdata: p.customdata,
+        // Stack order: the first series sits on the axis.
+        o: stack ? o : undefined,
       });
     });
-  }
+  });
   return out;
 }
 
@@ -496,12 +502,15 @@ export function barSpec(
     axis: axisDef(catAxis),
     scale: { paddingInner: config.bargap ?? theme.geometry.barGap },
   };
-  const valEnc: Record<string, unknown> = {
+  const valEnc: Record<string, unknown> = clean({
     field: "val",
     type: "quantitative",
     axis: axisDef(valAxis),
-    stack: mode === "stack" ? true : null,
-  };
+    // Bars keep Vega-Lite's zero-based scale unless the axis is log or fixed.
+    scale:
+      valAxis?.type === "log" || valAxis?.range ? scaleDef(valAxis) : undefined,
+  });
+  valEnc.stack = mode === "stack" ? true : null;
 
   const barEncoding: Record<string, unknown> = clean({
     [catChannel]: catEnc,
@@ -509,6 +518,7 @@ export function barSpec(
     color: colorEnc,
     [offsetChannel]: mode === "group" ? { field: "key" } : undefined,
     opacity: mode === "overlay" ? { value: 0.65 } : undefined,
+    order: mode === "stack" ? { field: "o", type: "quantitative" } : undefined,
     tooltip: [
       { field: "cat", type: "nominal" },
       { field: "val", type: "quantitative", format: ".4g" },
@@ -632,7 +642,8 @@ export function ganttSpec(
       },
       opacity: {
         field: "group",
-        type: "nominal",
+        // Ordinal: Vega-Lite drops an opacity scale on a nominal field.
+        type: "ordinal",
         scale: { domain: groups, range: opacities },
         legend: null,
       },
@@ -658,7 +669,8 @@ export function lineRows(series: LineChartConfig["series"][number]) {
 
 type Row = Record<string, unknown>;
 type Axis = "x" | "y";
-function bounds(values: number[], error: Bounds) {
+function bounds(values: number[], given: Bounds) {
+  const error = "sd" in given ? given.sd : given;
   if (
     Array.isArray(error) &&
     (values.length !== error.length || error.some((e) => e < 0))
@@ -695,7 +707,7 @@ export function uncertainty(
       axis = kind === "xerr" ? "x" : "y";
     const { lower, upper } = bounds(
       rows.map((r) => Number(r[axis])),
-      "sd" in error ? error.sd : error,
+      error,
     );
     const low = `${kind}Low`,
       high = `${kind}High`;
@@ -834,13 +846,15 @@ export type Annotation = { color?: string; label?: string } & (
     }
   | {
       type: "bracket";
-      x: number;
-      y: number;
-      x2: number;
-      y2: number;
+      x: Position;
+      y: Position;
+      x2: Position;
+      y2: Position;
       label: string;
     }
 );
+const mid = (a: unknown, b: unknown) =>
+  typeof a === "number" && typeof b === "number" ? (a + b) / 2 : a;
 /** Attach data-space references, background spans, text or two-ended brackets. */
 export function annotateSpec(
   spec: VegaLiteSpec,
@@ -855,6 +869,28 @@ export function annotateSpec(
   }));
   const axis = (k: string) =>
     layers.map((l) => (l.encoding as Record<string, Row>)[k]).find(Boolean);
+  // Categories in data order. A layer with `sort: null` placed before the data
+  // makes Vega-Lite sort the merged domain, so an annotation names them.
+  const categories = (k: string) => {
+    const out: unknown[] = [];
+    for (const l of layers) {
+      const field = (l.encoding as Record<string, Row>)[k]?.field;
+      const rows = ((l.data as Row)?.values ?? (spec.data as Row)?.values) as
+        | Row[]
+        | undefined;
+      if (typeof field !== "string" || !rows) continue;
+      for (const r of rows) if (!out.includes(r[field])) out.push(r[field]);
+    }
+    return out;
+  };
+  const domains: Record<string, unknown[]> = {
+    x: categories("x"),
+    y: categories("y"),
+  };
+  const ordered = (k: string) =>
+    axis(k)?.type === "nominal" && axis(k)?.sort === null && domains[k].length
+      ? { domain: domains[k] }
+      : undefined;
   for (const m of marks) {
     const color = m.color ?? (spec.config as { axis: Row }).axis.labelColor;
     function add(type: string, row: Row, props: Row) {
@@ -867,6 +903,7 @@ export function annotateSpec(
                 field: k,
                 type: axis(k)?.type ?? "quantitative",
                 sort: axis(k)?.sort,
+                scale: ordered(k),
               }),
         ]),
       );
@@ -908,7 +945,7 @@ export function annotateSpec(
         );
     } else if (m.type === "text")
       add("text", { x: m.x, y: m.y }, { dx: m.dx ?? 0, dy: m.dy ?? 0 });
-    else {
+    else if (m.type === "bracket") {
       const { x, y, x2, y2 } = m;
       add("rule", { x, y, x2, y2 }, { strokeWidth: 1 });
       for (const [u, v] of [
@@ -926,10 +963,11 @@ export function annotateSpec(
         );
       add(
         "text",
-        { x: (x + x2) / 2, y: (y + y2) / 2 },
+        // A category has no midpoint: the label sits at the first end.
+        { x: mid(x, x2), y: mid(y, y2) },
         { align: "left", dx: 7, dy: x === x2 ? 0 : -9 },
       );
-    }
+    } else throw new Error("Unknown annotation");
   }
   return { ...result, layer: layers };
 }

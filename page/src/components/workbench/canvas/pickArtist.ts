@@ -35,11 +35,13 @@ export function pickArtist(
       role: node.role,
       box,
     }));
-    // A drawn series is hit on its stroke or markers, not on its data extent.
+    // A drawn series is hit on its stroke or markers, and a series with its own
+    // boxes (each bar) on those boxes, not on its data extent.
     if (
       node.role === "series" &&
-      svg instanceof SVGSVGElement &&
-      (findArtistPath(svg, node.id) || markerPoints(svg, node.id).length)
+      (extra.length > 0 ||
+        (svg instanceof SVGSVGElement &&
+          (findArtistPath(svg, node.id) || markerPoints(svg, node.id).length)))
     ) {
       return extra;
     }

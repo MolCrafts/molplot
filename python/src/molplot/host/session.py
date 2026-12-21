@@ -63,8 +63,20 @@ def resolve_target(root: Node, step: dict) -> str:
             return node_id
         raise ValueError(f"no node for {node_id!r}")
     target = tuple(tuple(part) for part in raw)
-    matches = [node_id for node_id, path in _targets(root) if _same_target(path, target)]
+    paths = dict(_targets(root))
+    matches = [node_id for node_id, path in paths.items() if _same_target(path, target)]
     if len(matches) > 1 and step.get("nodeId") in matches:
+        return step["nodeId"]
+    # Older documents named an unlabelled series "Series" or "_child0"; the
+    # node at the saved id, with the same roles, is the one the edit meant.
+    saved = paths.get(step.get("nodeId"))
+    old_label = str(target[-1][1]) if target else ""
+    if (
+        not matches
+        and saved is not None
+        and [part[0] for part in saved] == [part[0] for part in target]
+        and (old_label == "Series" or old_label.startswith("_"))
+    ):
         return step["nodeId"]
     if len(matches) != 1:
         raise ValueError(

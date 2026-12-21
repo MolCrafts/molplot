@@ -34,8 +34,10 @@ pip install "molcrafts-molplot[convert]"
 
 ## Example
 
-`use` applies a preset to Matplotlib, and each chart function returns the
-Matplotlib figure and axes. A specification can also be built on its own, drawn
+`import molplot as plt` works as `matplotlib.pyplot`. The presets are matplotlib
+styles (`molplot`, `molplot-paper`, and `-dark` variants), and
+`subplots` / `figure` / `subplot_mosaic` default to journal sizes. Each one-call
+chart in `molplot.charts` returns the Matplotlib figure and axes. A specification can also be built on its own, drawn
 with `render`, and serialized for the web renderer:
 
 ```python
@@ -44,10 +46,10 @@ import json
 import numpy as np
 import molplot
 
-molplot.use("molplot-paper")
+molplot.style.use("molplot-paper")
 
 steps = np.arange(0, 1000, 10)
-fig, ax = molplot.line(
+fig, ax = molplot.charts.line(
     [
         {"id": "E_total", "x": steps, "y": -120 + 0.01 * steps},
         {"id": "E_kin", "x": steps, "y": 40 + 5 * np.sin(steps / 80)},

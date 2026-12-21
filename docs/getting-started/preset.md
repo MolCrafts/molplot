@@ -8,12 +8,16 @@ Two names ship. `molplot` is the default. `molplot-paper` is tighter, for a
 single journal column — same colors, smaller type and markers, higher DPI.
 
 ```python
-molplot.use("molplot")
-molplot.use("molplot-paper")
+import molplot as plt
+
+plt.style.use("molplot")
+plt.style.use("molplot-paper")
+plt.style.use("molplot-paper-dark")
 ```
 
-On the web, pass the same name as `preset`. Dark mode is `mode="dark"` in
-Python and `theme="dark"` (or `"auto"`) on the web.
+On the web, pass the same name as `preset`. Dark mode is the `-dark` style (or
+`mode="dark"` in the spec builders) in Python and `theme="dark"` (or `"auto"`)
+on the web.
 
 | | `molplot` | `molplot-paper` |
 |--|-----------|-----------------|

@@ -39,7 +39,7 @@ unchanged; `render` draws it with Matplotlib and returns the figure and axes:
 import numpy as np
 import molplot
 
-molplot.use("molplot-paper")
+molplot.style.use("molplot-paper")
 
 t = np.linspace(0, 60, 200)
 spec = molplot.line_spec(
@@ -54,6 +54,19 @@ spec = molplot.line_spec(
 )
 fig, ax = molplot.render(spec, preset="molplot-paper")
 fig.savefig("kinetics.pdf")
+```
+
+`import molplot as plt` is also a drop-in for `matplotlib.pyplot`: every pyplot
+name means what it does there, the presets are matplotlib styles, and
+`subplots` / `figure` / `subplot_mosaic` default to journal sizes:
+
+```python
+import molplot as plt
+
+plt.style.use("molplot-paper")
+fig, ax = plt.subplots()
+ax.errorbar(x, y, yerr=sd, label="GAFF")
+plt.savefig("rho.pdf")
 ```
 
 An existing Matplotlib script is opened in the workbench without changes:

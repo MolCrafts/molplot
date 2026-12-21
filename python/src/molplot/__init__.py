@@ -1,27 +1,27 @@
 """MolPlot — unified scientific charting for the MolCrafts stack.
 
-Two renderers, one preset, one intermediate language:
+``import molplot as plt`` is a drop-in for :mod:`matplotlib.pyplot`. Every
+pyplot name means what it means in pyplot; a name molplot does not define is
+pyplot's (then matplotlib's), so a script needs no matplotlib import::
 
-* **Web** — ``@molcrafts/molplot`` (TypeScript) renders Vega-Lite via vega-embed.
-* **Paper** — this package wraps **scienceplots** and injects the same unified
-  preset into matplotlib, then renders the *same Vega-Lite spec* to a figure.
+    import molplot as plt
+    plt.style.use("molplot-paper")          # scienceplots base + MolPlot tokens
+    fig, ax = plt.subplots()                # single column, square, 300 dpi
+    ax.errorbar(x, y, yerr=sd, label="GAFF")
+    plt.savefig("rho.pdf")
 
-The Vega-Lite JSON spec is the portable interchange format: build it here with
-:func:`line_spec` / :func:`scatter_spec` / :func:`bar_spec` / :func:`gantt_spec`,
-then either ship it to the browser or render it to matplotlib with
-:func:`render` (or one-call :func:`line` / :func:`scatter` / :func:`bar` /
-:func:`gantt`).
+The presets are matplotlib styles: ``molplot``, ``molplot-paper`` and a
+``-dark`` variant of each. ``subplots`` / ``figure`` / ``subplot_mosaic`` take
+pyplot's arguments and return pyplot's objects, with journal sizes by default.
 
-Quick start::
-
-    import molplot
-    molplot.use("molplot")                 # scienceplots + unified preset
-    fig, ax = molplot.line([{ "id": "e", "x": xs, "y": ys }])
+Beyond pyplot, the same chart can be built once as a Vega-Lite spec
+(:func:`line_spec`, :func:`scatter_spec`, …) and drawn on the web or on paper
+(:func:`render`, or one call with :mod:`molplot.charts`).
 """
 
 from __future__ import annotations
 
-from .charts import bar, gantt, line, scatter
+from . import charts
 from .convert import to_png, to_svg
 from .figure import (
     DOUBLE_COLUMN,
@@ -34,7 +34,7 @@ from .figure import (
 )
 from .overlap import Overlap, overlaps
 from .palette import color, cycle, default_color, diverging, palette, sequential
-from .preset import DEFAULT_PRESET, PRESET_NAMES, get_preset, rc_params, resolve
+from .preset import DEFAULT_PRESET, PRESET_NAMES, get_preset, resolve
 from .render import render
 from .specs import (
     interval_spec,
@@ -46,26 +46,26 @@ from .specs import (
     line_spec,
     scatter_spec,
 )
-from .style import available, register, science_base, style, use
+from .styles import available, preset_context, preset_rc, register, science_base, style_name
 from .vega_config import vega_config
 
 __version__ = "0.1.7"
 
-# Register the generated *.mplstyle files so `plt.style.use("molplot")` works.
+# Register the presets as matplotlib styles so `style.use("molplot")` works.
 register()
 
 __all__ = [
     "__version__",
-    # style
-    "use",
-    "style",
+    # presets as matplotlib styles
     "available",
     "register",
     "science_base",
+    "style_name",
+    "preset_context",
+    "preset_rc",
     # preset / tokens
     "get_preset",
     "resolve",
-    "rc_params",
     "DEFAULT_PRESET",
     "PRESET_NAMES",
     # palette
@@ -87,10 +87,7 @@ __all__ = [
     "VL_SCHEMA",
     # render
     "render",
-    "line",
-    "scatter",
-    "bar",
-    "gantt",
+    "charts",
     # exact web-parity export
     "to_png",
     "to_svg",
@@ -106,3 +103,53 @@ __all__ = [
     "Overlap",
     "overlaps",
 ]
+
+
+# ----------------------------------------------------------------------------
+# pyplot drop-in
+# ----------------------------------------------------------------------------
+
+def use(backend: str, *, force: bool = True) -> None:
+    """:func:`matplotlib.use`: select the backend.
+
+    A preset name (``molplot.use("molplot-paper")``) is the older molplot call
+    for ``style.use``; it still applies the preset, with a DeprecationWarning.
+    """
+    import warnings
+
+    import matplotlib
+    import matplotlib.style as mstyle
+
+    if isinstance(backend, str) and backend in PRESET_NAMES:
+        warnings.warn(
+            f'molplot.use({backend!r}) applies a style; use molplot.style.use({backend!r}). '
+            "molplot.use selects the matplotlib backend, as matplotlib.use does.",
+            DeprecationWarning,
+            stacklevel=2,
+        )
+        mstyle.use(backend)
+        return
+    matplotlib.use(backend, force=force)
+
+
+def __getattr__(name: str):
+    """Names molplot does not define are pyplot's, then matplotlib's."""
+    if name.startswith("_"):
+        raise AttributeError(f"module 'molplot' has no attribute {name!r}")
+    import matplotlib
+    import matplotlib.pyplot as pyplot
+
+    for module in (pyplot, matplotlib):
+        try:
+            value = getattr(module, name)
+        except AttributeError:
+            continue
+        return value
+    raise AttributeError(f"module 'molplot' has no attribute {name!r}")
+
+
+def __dir__() -> list[str]:
+    import matplotlib.pyplot as pyplot
+
+    return sorted(set(globals()) | {n for n in dir(pyplot) if not n.startswith("_")})
+

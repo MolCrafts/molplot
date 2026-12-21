@@ -26,6 +26,7 @@ class Scale:
     range: list | None = None
     scheme: str | None = None
     zero: bool | None = None
+    nice: bool | None = None
     padding_inner: float | None = None
 
     @classmethod
@@ -40,6 +41,7 @@ class Scale:
             range=list(rng) if isinstance(rng, (list, tuple)) else None,
             scheme=raw.get("scheme"),
             zero=raw.get("zero"),
+            nice=raw.get("nice"),
             padding_inner=raw.get("paddingInner"),
         )
 
@@ -53,6 +55,9 @@ class Channel:
     type: str | None = None
     scale: Scale | None = None
     axis_title: str | None = None
+    axis_format: str | None = None
+    tick_count: int | None = None
+    format: str | None = None
     legend: Any = None
     sort: tuple | None = None
     stack: bool | None = None
@@ -80,6 +85,9 @@ class Channel:
             type=raw.get("type"),
             scale=Scale.parse(raw.get("scale")),
             axis_title=axis.get("title") if isinstance(axis, dict) else None,
+            axis_format=axis.get("format") if isinstance(axis, dict) else None,
+            tick_count=axis.get("tickCount") if isinstance(axis, dict) else None,
+            format=raw.get("format"),
             legend=raw.get("legend"),
             sort=tuple(sort) if isinstance(sort, (list, tuple)) else None,
             stack=raw.get("stack"),

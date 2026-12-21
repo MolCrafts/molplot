@@ -29,11 +29,54 @@ from molplot.semantic.engine import fail, ok, render_result
 logger = logging.getLogger(__name__)
 
 
-def _targets(root: Node, path: tuple = ()):
-    path = (*path, (root.role, root.label))
+def _targets(root: Node, path: tuple | None = None):
+    """Each node's id and its saved target path.
+
+    A path part is ``(role, label, n)``: ``n`` counts earlier siblings with the
+    same role and label, so two "Axes" panels or two "Annotation"s stay distinct.
+    """
+    if path is None:
+        path = ((root.role, root.label, 0),)
     yield root.id, path
+    seen: dict[tuple[str, str], int] = {}
     for child in root.children:
-        yield from _targets(child, path)
+        key = (child.role, child.label)
+        number = seen.get(key, 0)
+        seen[key] = number + 1
+        yield from _targets(child, (*path, (child.role, child.label, number)))
+
+
+def _same_target(path: tuple, target: tuple) -> bool:
+    """Documents saved before the ordinal have two-part path entries."""
+    return len(path) == len(target) and all(
+        tuple(have[: len(want)]) == tuple(want)
+        for have, want in zip(path, target, strict=True)
+    )
+
+
+def resolve_target(root: Node, step: dict) -> str:
+    """The node a saved edit names, in a figure that may have been rebuilt."""
+    raw = step.get("target")
+    if not raw:
+        node_id = step.get("nodeId")
+        if node_id in dict(_targets(root)):
+            return node_id
+        raise ValueError(f"no node for {node_id!r}")
+    target = tuple(tuple(part) for part in raw)
+    matches = [node_id for node_id, path in _targets(root) if _same_target(path, target)]
+    if len(matches) > 1 and step.get("nodeId") in matches:
+        return step["nodeId"]
+    if len(matches) != 1:
+        raise ValueError(
+            f"expected one match for {target!r}, found {len(matches)}."
+        )
+    return matches[0]
+
+
+def _describe(step: dict) -> str:
+    target = step.get("target") or []
+    where = " / ".join(str(part[1]) for part in target[1:]) or step.get("nodeId", "")
+    return f"{where} {step.get('component')}.{step.get('property')}".strip()
 
 
 class Session:
@@ -162,6 +205,7 @@ class Session:
                 raw.get("source") or "",
                 raw.get("name") or "",
                 raw.get("rc"),
+                keep_edits=raw.get("keepEdits", True) is not False,
             )
         else:
             result = apply_result_to_json(self.engine.apply(command, request_id))
@@ -229,20 +273,37 @@ class Session:
                 raise ValueError(f"Invalid edit {number}.")
             raw = {**step, "baseRevision": self.engine.revision()}
             if step["type"] == "set":
-                target = tuple(tuple(part) for part in step["target"])
-                matches = [
-                    node_id
-                    for node_id, path in _targets(self.engine.reflect().root)
-                    if path == target
-                ]
-                if len(matches) != 1:
-                    raise ValueError(
-                        f"Edit {number}: expected one match for {target!r}, found {len(matches)}."
-                    )
-                raw["nodeId"] = matches[0]
+                try:
+                    raw["nodeId"] = resolve_target(self.engine.reflect().root, step)
+                except ValueError as exc:
+                    raise ValueError(f"Edit {number}: {exc}") from exc
             applied = self.apply(raw, f"restore-{number}")
             if not applied.get("ok"):
                 raise ValueError(f"Edit {number}: {applied['error']['message']}")
+
+    def _replay_sets(self, engine: MatplotlibEngine, request_id: str) -> None:
+        """Re-apply the property edits in effect to a freshly loaded figure.
+
+        A style reload reruns the script; without this every earlier edit is lost.
+        """
+        for number, step in enumerate(self.edits[: self.cursor], start=1):
+            if step.get("type") != "set":
+                continue
+            try:
+                node_id = resolve_target(engine.reflect().root, step)
+                command = command_from_json(
+                    {**step, "nodeId": node_id, "baseRevision": engine.revision()}
+                )
+            except (KeyError, TypeError, ValueError) as exc:
+                raise ValueError(
+                    f"Edit {number} ({_describe(step)}) no longer applies: {exc}"
+                ) from exc
+            changed = engine.apply(command, request_id)
+            if not changed.ok:
+                raise ValueError(
+                    f"Edit {number} ({_describe(step)}) no longer applies: "
+                    f"{changed.error.message}"
+                )
 
     def apply_style(
         self,
@@ -250,7 +311,14 @@ class Session:
         source: str,
         name: str,
         rc: dict[str, Any] | None,
+        *,
+        keep_edits: bool = True,
     ) -> dict[str, Any]:
+        """Rerun the script under a style.
+
+        Property edits are replayed on top unless ``keep_edits`` is false, which
+        is Restore: back to the script as written (undo brings the edits back).
+        """
         script = self.script
         if not script or not Path(script).is_file():
             payload = apply_result_to_json(
@@ -269,7 +337,9 @@ class Session:
         try:
             apply_source(source, name, rc if isinstance(rc, dict) else None)
             source_bytes = Path(script).read_bytes()
-            figs = load_script(script, source=source_bytes)
+            figs = load_script(
+                script, source=source_bytes, keep_style=source != SCRIPT_SOURCE
+            )
             if self.figure_index is not None:
                 if self.figure_index >= len(figs):
                     for fig in figs:
@@ -304,6 +374,8 @@ class Session:
             return payload
         new_engine = MatplotlibEngine(figs, revision=self.engine.revision() + 1)
         try:
+            if keep_edits:
+                self._replay_sets(new_engine, request_id)
             rendered = render_result(new_engine, request_id)
         except Exception as exc:  # noqa: BLE001 -- user scripts and renderers can raise any exception.
             mpl.rcParams.update(previous_rc)
@@ -331,6 +403,9 @@ class Session:
             and hashlib.sha256(source_bytes).hexdigest() != self.source_hash
         ):
             self.source_hash = None
+        # Checkpoints hold private copies, so the replaced figures can go.
+        for old in self.engine.figures:
+            plt.close(old)
         self.engine = new_engine
         self.style_source = source
         self.style_name = name if source != "custom" else "custom"

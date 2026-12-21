@@ -11,7 +11,11 @@ import {
   Spinner,
   tokens,
 } from "@fluentui/react-components";
-import type { JSX, PointerEvent as ReactPointerEvent } from "react";
+import type {
+  JSX,
+  MouseEvent as ReactMouseEvent,
+  PointerEvent as ReactPointerEvent,
+} from "react";
 import { type RefObject, useImperativeHandle, useRef, useState } from "react";
 import type { DatumRef } from "@/components/workbench/DataPanel";
 import { FigureRulers } from "@/components/workbench/FigureRulers";
@@ -23,6 +27,7 @@ import { formatFigureSize } from "@/lib/format";
 import type { HostResult } from "@/lib/host";
 import {
   bboxOf,
+  editState,
   findByRole,
   findNode,
   nodeDpi,
@@ -44,6 +49,7 @@ export function FigureCanvas({
   grid,
   fitRef,
   onSelect,
+  onEditText,
   onApply,
   applying,
 }: {
@@ -54,6 +60,8 @@ export function FigureCanvas({
   grid: boolean;
   fitRef: RefObject<(() => void) | null>;
   onSelect: (id: string | null) => void;
+  /** Double-click on editable text. */
+  onEditText?: (id: string) => void;
   onApply: ApplyEdit;
   applying: boolean;
 }): JSX.Element {
@@ -87,7 +95,13 @@ export function FigureCanvas({
     const host = pageRef.current;
     if (!host) return;
     const page = host.getBoundingClientRect();
-    const hit = pickArtist(result.scene.root, host, page, event);
+    const hit = pickArtist(
+      result.scene.root,
+      host,
+      page,
+      event,
+      result.hitBoxes,
+    );
     onSelect(hit?.node.id ?? null);
     if (hit) {
       setMenuClick((previous) => ({
@@ -97,6 +111,19 @@ export function FigureCanvas({
       }));
       if (!readonly) drag.start(hit.node, page, event);
     }
+  }
+  function doubleClick(event: ReactMouseEvent<HTMLDivElement>) {
+    const host = pageRef.current;
+    if (readonly || !host || !onEditText) return;
+    const hit = pickArtist(
+      result.scene.root,
+      host,
+      host.getBoundingClientRect(),
+      event,
+      result.hitBoxes,
+    );
+    if (hit && editState(hit.node, "text", "content") === "editable")
+      onEditText(hit.node.id);
   }
   function pointerEnd(event: ReactPointerEvent<HTMLDivElement>) {
     navigation.end();
@@ -115,6 +142,7 @@ export function FigureCanvas({
           onBlur={navigation.release}
           className={mergeClasses(styles.canvas, grid && styles.grid)}
           onPointerDown={pointerDown}
+          onDoubleClick={doubleClick}
           onPointerMove={(e) => {
             rulers.syncRulerCursor(e.clientX, e.clientY);
             if (!navigation.move(e)) drag.move(e);
@@ -273,6 +301,8 @@ const useStyles = makeStyles({
       width: "100%",
       height: "auto",
       pointerEvents: "none",
+      // Text past the figure edge is drawn: a tight export grows to include it.
+      overflow: "visible",
     },
   },
   overlay: { pointerEvents: "none", position: "absolute", inset: 0 },

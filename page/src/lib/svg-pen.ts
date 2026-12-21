@@ -18,9 +18,49 @@ export function findArtistPath(
   const el = svg.querySelector(`#${CSS.escape(gid)}`);
   if (!el) return null;
   if (el instanceof SVGPathElement) return el;
-  const path = el.querySelector("path");
-  return path instanceof SVGPathElement ? path : null;
+  // Marker glyphs live in <defs> and are drawn by <use>; they are not the line.
+  for (const path of el.querySelectorAll("path")) {
+    if (path instanceof SVGPathElement && !path.closest("defs")) return path;
+  }
+  return null;
 }
+
+/** Matrix part of a screen CTM. */
+interface Matrix {
+  a: number;
+  b: number;
+  c: number;
+  d: number;
+  e: number;
+  f: number;
+}
+
+/** Screen positions of a series' drawn markers (`<use>` of a <defs> glyph). */
+export function markerPoints(
+  svg: SVGSVGElement,
+  nodeId: string,
+): { x: number; y: number }[] {
+  const el = svg.querySelector(`#${CSS.escape(artistGid(nodeId))}`);
+  if (!el) return [];
+  const out: { x: number; y: number }[] = [];
+  for (const use of el.querySelectorAll("use")) {
+    const parent = use.parentNode;
+    const ctm: Matrix | null =
+      parent instanceof SVGGraphicsElement ? parent.getScreenCTM() : null;
+    if (!ctm) continue;
+    const x = Number(use.getAttribute("x") ?? 0);
+    const y = Number(use.getAttribute("y") ?? 0);
+    if (!Number.isFinite(x) || !Number.isFinite(y)) continue;
+    out.push({
+      x: ctm.a * x + ctm.c * y + ctm.e,
+      y: ctm.b * x + ctm.d * y + ctm.f,
+    });
+  }
+  return out;
+}
+
+/** Marker hit radius in screen pixels. */
+const MARKER_SLOP = 10;
 
 /** Vertex list from matplotlib Line2D path data (`M x y L x y …`). */
 export function pathVertices(d: string): { x: number; y: number }[] {
@@ -72,6 +112,14 @@ export function hitSvgSeries(
 ): string | null {
   for (let i = nodeIds.length - 1; i >= 0; i -= 1) {
     const nodeId = nodeIds[i];
+    if (
+      markerPoints(svg, nodeId).some(
+        (point) =>
+          Math.hypot(point.x - clientX, point.y - clientY) <= MARKER_SLOP,
+      )
+    ) {
+      return nodeId;
+    }
     const path = findArtistPath(svg, nodeId);
     if (!path) continue;
     const ctm = path.getScreenCTM();

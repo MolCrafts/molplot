@@ -127,3 +127,21 @@ describe("C5.1 inspector drafts", () => {
     });
   });
 });
+
+describe("double-click text editing", () => {
+  it("opens Text and focuses Content with the text selected", async () => {
+    const props = {
+      result: figure([title("a")]),
+      selectedId: "a",
+      onApply: rs.fn(async () => true),
+      ...panelProps,
+    };
+    await view.render(<Inspector {...props} />);
+    expect(view.queryByRole("textbox", { name: "Content" })).toBeNull();
+    await view.render(<Inspector {...props} editText={1} />);
+    const field = content();
+    expect(document.activeElement).toBe(field);
+    expect(field.selectionStart).toBe(0);
+    expect(field.selectionEnd).toBe("Title".length);
+  });
+});

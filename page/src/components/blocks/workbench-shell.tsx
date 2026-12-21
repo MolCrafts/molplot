@@ -120,7 +120,6 @@ export function WorkbenchShell({
         <ToggleButton
           disabled={!available}
           disabledFocusable={!available}
-          size="small"
           appearance="subtle"
           aria-label={label}
           checked={checked}

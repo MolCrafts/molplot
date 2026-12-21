@@ -8,8 +8,8 @@ import { root } from "./runtime";
 const commands = [
   "Open Vega-Lite file",
   "Save editable figure",
-  "Undo last edit",
-  "Redo",
+  "Undo last edit (Ctrl+Z)",
+  "Redo (Ctrl+Y)",
   "Restore script style",
   "Canvas grid",
   "Fit canvas (F)",

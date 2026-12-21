@@ -1,12 +1,13 @@
-import type { Node } from "@molcrafts/molplot/semantic";
+import type { BBox, Node } from "@molcrafts/molplot/semantic";
 import { hitBox } from "@/lib/overlay";
 import { bboxOf, findNode, walk } from "@/lib/scene";
-import { findArtistPath, hitSvgSeries } from "@/lib/svg-pen";
+import { findArtistPath, hitSvgSeries, markerPoints } from "@/lib/svg-pen";
 export function pickArtist(
   root: Node,
   host: HTMLElement,
   page: DOMRect,
   event: { clientX: number; clientY: number },
+  extraBoxes: Record<string, BBox[]> = {},
 ) {
   if (
     event.clientX < page.left ||
@@ -29,16 +30,22 @@ export function pickArtist(
       ? hitSvgSeries(svg, event.clientX, event.clientY, seriesIds)
       : null;
   const boxes = walk(root).flatMap((node) => {
+    const extra = (extraBoxes[node.id] ?? []).map((box) => ({
+      id: node.id,
+      role: node.role,
+      box,
+    }));
+    // A drawn series is hit on its stroke or markers, not on its data extent.
     if (
       node.role === "series" &&
       svg instanceof SVGSVGElement &&
-      findArtistPath(svg, node.id)
+      (findArtistPath(svg, node.id) || markerPoints(svg, node.id).length)
     ) {
-      return [];
+      return extra;
     }
     const box = bboxOf(node);
-    if (!box) return [];
-    return [{ id: node.id, role: node.role, box }];
+    if (!box) return extra;
+    return [{ id: node.id, role: node.role, box }, ...extra];
   });
   const nodeId = svgHit ?? hitBox(p, boxes);
   const node = nodeId && findNode(root, nodeId);

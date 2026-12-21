@@ -1,17 +1,10 @@
 import { createCSSRuleFromTheme } from "@fluentui/react-components";
-import { useLayoutEffect, useSyncExternalStore } from "react";
+import { useLayoutEffect } from "react";
 import { workbenchTheme } from "./brand";
 import "./document.css";
 
-const forcedColors = window.matchMedia("(forced-colors: active)");
-function subscribe(change: () => void) {
-  forcedColors.addEventListener("change", change);
-  return () => forcedColors.removeEventListener("change", change);
-}
-
 export function useDocumentTheme(dark: boolean) {
-  const forced = useSyncExternalStore(subscribe, () => forcedColors.matches);
-  const theme = workbenchTheme(dark, forced);
+  const theme = workbenchTheme(dark);
   useLayoutEffect(() => {
     const sheet = new CSSStyleSheet();
     sheet.replaceSync(createCSSRuleFromTheme("body", theme));

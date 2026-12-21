@@ -1,5 +1,6 @@
 import type {
   ApplyResult,
+  BBox,
   Command,
   EngineId,
   HistoryCommand,
@@ -89,6 +90,8 @@ export interface StyleCommand {
   source: string;
   name: string;
   rc?: Partial<CustomRc>;
+  /** False discards property edits (Restore). Presets keep them. */
+  keepEdits?: boolean;
 }
 
 export interface FigureItem {
@@ -126,6 +129,8 @@ export interface HostResult extends RenderResult {
   surfaceColor?: string;
   seriesMarks?: Record<string, string>;
   paths?: Record<string, PathPoint[]>;
+  /** Extra click targets per node, figure fraction (tick labels of an axis). */
+  hitBoxes?: Record<string, BBox[]>;
   datasets?: Dataset[];
   style?: StyleState;
 }

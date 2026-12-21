@@ -33,6 +33,7 @@ import {
 } from "@fluentui/react-icons";
 import type { ReactNode } from "react";
 import type { ColorPreference } from "@/hooks/useColorMode";
+import { historyShortcuts } from "@/hooks/useHistoryShortcuts";
 import { EXPORT_FORMATS, type ExportFormat } from "@/lib/host";
 import { useCommandStyles } from "./command-styles";
 import { ThemeMenu } from "./ThemeMenu";
@@ -78,6 +79,9 @@ export function PlotToolbar({
   onChooseMode: (mode: ColorPreference) => void;
 }) {
   const styles = useCommandStyles();
+  const keys = historyShortcuts();
+  const undoName = `Undo last edit (${keys.undo.label})`;
+  const redoName = `Redo (${keys.redo.label})`;
   return (
     <Toolbar
       className={styles.commands}
@@ -134,19 +138,21 @@ export function PlotToolbar({
         />
       </Tooltip>
       <ToolbarDivider className={styles.wide} />
-      <Tooltip content="Undo last edit" relationship="label">
+      <Tooltip content={undoName} relationship="label">
         <ToolbarButton
-          aria-label="Undo last edit"
+          aria-label={undoName}
+          aria-keyshortcuts={keys.undo.aria}
           disabledFocusable={!canUndo}
           disabled={!canUndo}
           icon={<ArrowUndoRegular />}
           onClick={onUndo}
         />
       </Tooltip>
-      <Tooltip content="Redo" relationship="label">
+      <Tooltip content={redoName} relationship="label">
         <ToolbarButton
           className={styles.wide}
-          aria-label="Redo"
+          aria-label={redoName}
+          aria-keyshortcuts={keys.redo.aria}
           icon={<ArrowRedoRegular />}
           disabled={!canRedo}
           onClick={onRedo}
@@ -186,7 +192,6 @@ export function PlotToolbar({
       <span className={styles.grow} />
       <Tooltip content="Canvas grid" relationship="label">
         <ToggleButton
-          size="small"
           appearance="subtle"
           aria-label="Canvas grid"
           icon={<GridRegular />}

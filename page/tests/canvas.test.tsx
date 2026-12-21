@@ -138,3 +138,48 @@ describe("C9.1 canvas pointer lifecycle", () => {
     expect(onSelect).toHaveBeenCalledWith(legend.id);
   });
 });
+
+describe("double-click on canvas text", () => {
+  it("asks to edit the text under the pointer", async () => {
+    const onEditText = rs.fn();
+    const annotation = {
+      id: "figure/0/annotation/0",
+      role: "annotation" as const,
+      label: "Annotation",
+      children: [],
+      components: {
+        text: { content: "Peak" },
+        geometry: { bbox: { x: 0.6, y: 0.6, w: 0.2, h: 0.1 } },
+      },
+      editability: { text: { content: "editable" as const } },
+    };
+    await view.render(
+      <FigureCanvas
+        result={figure([legend, annotation])}
+        selectedId={null}
+        highlighted={null}
+        grid={false}
+        fitRef={{ current: null }}
+        onSelect={rs.fn()}
+        onEditText={onEditText}
+        onApply={rs.fn(async () => true)}
+        applying={false}
+      />,
+    );
+    const svg = view.getByRole("img", { name: "Figure" }).querySelector("svg")!;
+    rs.spyOn(svg.parentElement!, "getBoundingClientRect").mockReturnValue(
+      new DOMRect(0, 0, 1000, 500),
+    );
+    const canvas = view.getByRole("application", { name: "Figure canvas" });
+    const dbl = async (x: number, y: number) =>
+      act(async () => {
+        canvas.dispatchEvent(
+          new MouseEvent("dblclick", { bubbles: true, clientX: x, clientY: y }),
+        );
+      });
+    await dbl(700, 325);
+    expect(onEditText).toHaveBeenCalledWith("figure/0/annotation/0");
+    await dbl(300, 180);
+    expect(onEditText).toHaveBeenCalledTimes(1);
+  });
+});

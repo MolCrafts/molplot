@@ -132,8 +132,33 @@ describe("C5.1 host session request ordering", () => {
     expect(rs.mocked(postCommand)).toHaveBeenCalledTimes(1);
     expect(session.failures.map((f) => `${f.title}: ${f.detail}`)).toEqual([
       "Example: Stale edit. Refresh failed: offline",
-      "Example: Load the figure before editing it.",
+      "Example: The figure is out of date. Reload it before editing.",
     ]);
+  });
+
+  it("reloads an out-of-date figure on the next catalog poll", async () => {
+    rs.useFakeTimers();
+    try {
+      await view.render(<Harness />);
+      rs.mocked(postCommand).mockResolvedValueOnce({
+        ok: false,
+        requestId: "stale",
+        error: { code: "stale_revision", message: "Stale edit" },
+      });
+      rs.mocked(fetchResult).mockRejectedValueOnce(new Error("offline"));
+      await act(async () => {
+        expect(await session.active!.apply(command)).toBe(false);
+      });
+      expect(session.status).toBe("error");
+      rs.mocked(fetchResult).mockResolvedValue(result(9));
+      await act(async () => {
+        await rs.advanceTimersByTimeAsync(1600);
+      });
+      expect(session.status).toBe("live");
+      expect(session.result?.revision).toBe(9);
+    } finally {
+      rs.useRealTimers();
+    }
   });
 
   it("recovers the queue after a failed edit", async () => {
@@ -169,6 +194,65 @@ describe("C5.1 host session request ordering", () => {
     });
     expect(session.failures).toEqual([]);
     expect(session.status).toBe("live");
+  });
+
+  it("does not rebase a box computed from an older scene", async () => {
+    await view.render(<Harness />);
+    rs.mocked(postCommand).mockImplementation(async (command) => ({
+      ok: true,
+      requestId: "test",
+      result: result((command.baseRevision ?? 0) + 1),
+    }));
+    const move = {
+      type: "set",
+      nodeId: "figure/0/legend",
+      component: "geometry",
+      property: "bbox",
+      value: { x: 0.1, y: 0.1, w: 0.3, h: 0.3 },
+    } as const;
+    await act(async () => {
+      expect(
+        await Promise.all([
+          session.active!.apply(command),
+          session.active!.apply(move),
+        ]),
+      ).toEqual([true, false]);
+    });
+    expect(
+      rs.mocked(postCommand).mock.calls.map(([command]) => command),
+    ).toEqual([{ ...command, baseRevision: 1 }]);
+    expect(session.failures.at(-1)?.detail).toMatch(/changed before this edit/);
+    await act(async () => {
+      expect(await session.active!.apply(move)).toBe(true);
+    });
+    expect(rs.mocked(postCommand).mock.calls.at(-1)?.[0]).toEqual({
+      ...move,
+      baseRevision: 2,
+    });
+  });
+
+  it("keeps the last figure on screen while a stale edit reloads", async () => {
+    await view.render(<Harness />);
+    let release: (value: ReturnType<typeof result>) => void = () => {};
+    rs.mocked(postCommand).mockResolvedValueOnce({
+      ok: false,
+      requestId: "stale",
+      error: { code: "stale_revision", message: "Changed elsewhere" },
+    });
+    rs.mocked(fetchResult).mockImplementation(
+      () => new Promise((resolve) => (release = resolve)),
+    );
+    let applied: Promise<boolean> = Promise.resolve(true);
+    await act(async () => {
+      applied = session.active!.apply(command);
+    });
+    expect(session.status).toBe("loading");
+    expect(session.result?.revision).toBe(1);
+    await act(async () => {
+      release(result(9));
+      await applied;
+    });
+    expect(session.result?.revision).toBe(9);
   });
 
   it("refreshes stale state so the next edit can succeed", async () => {

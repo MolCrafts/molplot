@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import math
+import re
 from typing import Any
 
 from matplotlib import ticker as mticker
@@ -13,6 +14,7 @@ from matplotlib.container import BarContainer
 from matplotlib.figure import Figure
 from matplotlib.legend import Legend
 from matplotlib.lines import Line2D
+from matplotlib.offsetbox import DrawingArea, TextArea
 from matplotlib.text import Text as MplText
 
 from molplot.semantic import (
@@ -113,7 +115,8 @@ def _axis_format(axis: Any) -> str:
     if isinstance(fmt, mticker.PercentFormatter):
         return "percent"
     if isinstance(fmt, mticker.LogFormatter):
-        return "scientific"
+        # A log axis' own formatter is what "auto" installs there.
+        return "auto" if axis.get_scale() == "log" else "scientific"
     if isinstance(fmt, mticker.ScalarFormatter):
         scientific = True
         if hasattr(fmt, "get_scientific"):
@@ -124,6 +127,18 @@ def _axis_format(axis: Any) -> str:
         if not scientific:
             return "plain"
     return "auto"
+
+
+_MATHDEFAULT = re.compile(r"^\$\\mathdefault\{(.*)\}\$$")
+_PLAIN_NUMBER = re.compile(r"^[\s\d.,+\-\u2212eE%]*$")
+
+
+def _plain_tick_label(label: str) -> str:
+    """``$\\mathdefault{50}$`` reads as ``50``; real TeX stays as written."""
+    match = _MATHDEFAULT.match(label)
+    if match and _PLAIN_NUMBER.match(match.group(1)):
+        return match.group(1)
+    return label
 
 
 def _axis_ticks(axis: MplAxis) -> list[tuple[float, str, bool]]:
@@ -150,7 +165,18 @@ def _axis_ticks(axis: MplAxis) -> list[tuple[float, str, bool]]:
     ]
 
 
+def _shown_ticks(axis: MplAxis) -> list[tuple[float, str, bool]]:
+    """``_axis_ticks`` with formatter mathtext read as the plain number it shows."""
+    return [
+        (loc, _plain_tick_label(label), in_view)
+        for loc, label, in_view in _axis_ticks(axis)
+    ]
+
+
 def _set_axis_formatter(axis: Any, kind: str) -> None:
+    if kind in {"auto", "scientific"} and axis.get_scale() == "log":
+        axis.set_major_formatter(mticker.LogFormatterSciNotation())
+        return
     if kind == "scientific":
         fmt = mticker.ScalarFormatter(useOffset=False)
         fmt.set_scientific(True)
@@ -166,6 +192,28 @@ def _set_axis_formatter(axis: Any, kind: str) -> None:
         axis.set_major_formatter(mticker.PercentFormatter(xmax=1.0))
         return
     axis.set_major_formatter(mticker.ScalarFormatter())
+
+
+# Components whose change shows in a legend row.
+_LEGEND_COMPONENTS = frozenset({"stroke", "marker", "text", "fill", "appearance"})
+
+
+def _set_limits(ax: Axes, name: str, lo: float, hi: float) -> None:
+    """Set view limits, refusing what matplotlib would silently ignore."""
+    scale = ax.get_xscale() if name == "x" else ax.get_yscale()
+    if scale == "log" and (lo <= 0 or hi <= 0):
+        raise ValueError(f"A log {name} axis needs positive limits.")
+    if name == "x":
+        ax.set_xlim(lo, hi)
+        actual = ax.get_xlim()
+    else:
+        ax.set_ylim(lo, hi)
+        actual = ax.get_ylim()
+    if not all(
+        math.isclose(float(have), want, rel_tol=1e-9, abs_tol=1e-12)
+        for have, want in zip(actual, (lo, hi), strict=True)
+    ):
+        raise ValueError(f"Matplotlib kept the {name} limits at {tuple(actual)}.")
 
 
 def artist_gid(node_id: str) -> str:
@@ -309,6 +357,58 @@ def _uniform_width_px(artists: list[Any], dpi: float) -> float | None:
     return _pt_to_px(widths[0], dpi)
 
 
+def _errorbar_parts(container: Any) -> tuple[Line2D | None, list[Line2D]]:
+    """The data line and the cap markers of an ErrorbarContainer."""
+    lines = getattr(container, "lines", None) or ()
+    data = lines[0] if lines and isinstance(lines[0], Line2D) else None
+    caps = (
+        [cap for cap in lines[1] if isinstance(cap, Line2D)] if len(lines) > 1 else []
+    )
+    return data, caps
+
+
+def _data_line(handle: Any) -> Line2D | None:
+    """The Line2D that draws a series' data, if it has one."""
+    if isinstance(handle, Line2D):
+        return handle
+    if isinstance(handle, ErrorbarContainer):
+        return _errorbar_parts(handle)[0]
+    return None
+
+
+def _primary_hex(artist: Any) -> str | None:
+    if isinstance(artist, Line2D):
+        return _scalar_hex(artist.get_color())
+    if isinstance(artist, ErrorbarContainer):
+        line = _errorbar_parts(artist)[0]
+        return _scalar_hex(line.get_color()) if line is not None else None
+    if isinstance(artist, Collection):
+        return _uniform_hex(artist.get_edgecolor()) or _uniform_hex(
+            artist.get_facecolor()
+        )
+    members = [m for m in _iter_artists(artist) if m is not artist]
+    if members and isinstance(artist, (BarContainer, StemContainer)):
+        return _primary_hex(members[0])
+    return None
+
+
+def _legend_rows(legend: Legend) -> list[tuple[DrawingArea, MplText]]:
+    """Each legend entry's handle area and label, in ``legend.texts`` order."""
+    rows: list[tuple[DrawingArea, MplText]] = []
+    box = getattr(legend, "_legend_handle_box", None)
+    if box is None:
+        return rows
+    for column in box.get_children():
+        for row in column.get_children():
+            parts = row.get_children()
+            area = next((c for c in parts if isinstance(c, DrawingArea)), None)
+            text = next((c for c in parts if isinstance(c, TextArea)), None)
+            label = text.get_children()[0] if text is not None else None
+            if area is not None and isinstance(label, MplText):
+                rows.append((area, label))
+    return rows
+
+
 class MatplotlibEngine:
     engine_id = "matplotlib"
 
@@ -342,8 +442,9 @@ class MatplotlibEngine:
 
     def _bind(self, node_id: str, obj: Any) -> str:
         self._handles[node_id] = obj
-        if isinstance(obj, Line2D) and hasattr(obj, "set_gid"):
-            obj.set_gid(artist_gid(node_id))
+        line = _data_line(obj)
+        if line is not None:
+            line.set_gid(artist_gid(node_id))
         return node_id
 
     def _mark(
@@ -605,7 +706,7 @@ class MatplotlibEngine:
             text, typography, geometry, extra = self._text_state(label)
             editability.update(extra)
         vmin, vmax = (float(v) for v in axis.get_view_interval())
-        visible = [(loc, label) for loc, label, in_view in _axis_ticks(axis) if in_view]
+        visible = [(loc, label) for loc, label, in_view in _shown_ticks(axis) if in_view]
         scale = ax.get_xscale() if name == "x" else ax.get_yscale()
         axis_state = Axis(
             min=float(vmin),
@@ -808,6 +909,21 @@ class MatplotlibEngine:
             color = _scalar_hex(line.get_color())
             width = _uniform_width_px(members, dpi)
             dash = _line_dash(line, dpi)
+            extra: dict[str, dict[str, str]] = {}
+            marker = None
+            text = None
+            if isinstance(container, ErrorbarContainer):
+                data = _errorbar_parts(container)[0]
+                if data is not None:
+                    box = self._bbox(data) or box
+                    marker = self._marker_of(data)
+                    extra["marker"] = {
+                        "shape": "editable",
+                        "size": "editable",
+                        "color": "editable" if marker.color else "readonly",
+                    }
+                text = Text(content="" if str(label).startswith("_") else label)
+                extra["text"] = {"content": "editable"}
             return Node(
                 id=node_id,
                 role="series",
@@ -816,6 +932,8 @@ class MatplotlibEngine:
                     stroke=Stroke(
                         color=color, width=width, opacity=_alpha(line), dash=dash
                     ),
+                    marker=marker,
+                    text=text,
                     geometry=Geometry(bbox=box),
                     appearance=Appearance(
                         visible=bool(line.get_visible()),
@@ -835,6 +953,7 @@ class MatplotlibEngine:
                         "opacity": "editable",
                         "zIndex": "editable",
                     },
+                    **extra,
                 },
             )
         faces = [m.get_facecolor() for m in members if hasattr(m, "get_facecolor")]
@@ -936,24 +1055,52 @@ class MatplotlibEngine:
         """Host-only path overlays and tabular series data. Not Core Scene."""
         paths: dict[str, list[dict[str, float]]] = {}
         datasets: list[dict[str, Any]] = []
-        for node_id, obj in self._handles.items():
-            if not isinstance(obj, Line2D):
+        for node_id, handle in self._handles.items():
+            obj = _data_line(handle)
+            if obj is None:
                 continue
             path = self._line_path(obj)
             if len(path) >= 2:
                 paths[node_id] = path
-            dataset = self._line_dataset(node_id, obj)
+            dataset = self._line_dataset(node_id, obj, handle.get_label())
             if dataset is not None:
                 datasets.append(dataset)
         return {
             "paths": paths,
             "datasets": datasets,
+            "hitBoxes": self._tick_label_boxes(),
             "figureDpi": {
                 node_id: float(artist.dpi)
                 for node_id, artist in self._handles.items()
                 if isinstance(artist, Figure)
             },
         }
+
+    def _tick_label_boxes(self) -> dict[str, list[dict[str, float]]]:
+        """Where each axis' tick labels are, so a click on them selects the axis.
+
+        The axis node's own box is its label, which a drag moves; tick labels
+        only need to be clickable, so they travel as host-only hit boxes.
+        """
+        boxes: dict[str, list[dict[str, float]]] = {}
+        for node_id, handle in self._handles.items():
+            if not isinstance(handle, MplAxis):
+                continue
+            found = []
+            for tick in handle.get_major_ticks():
+                for label in (tick.label1, tick.label2):
+                    if not (label.get_visible() and label.get_text()):
+                        continue
+                    box = self._bbox(label)
+                    if box is not None and box.w > 0 and box.h > 0:
+                        found.append(box)
+            if found:
+                x0 = min(b.x for b in found)
+                y0 = min(b.y for b in found)
+                x1 = max(b.x + b.w for b in found)
+                y1 = max(b.y + b.h for b in found)
+                boxes[node_id] = [{"x": x0, "y": y0, "w": x1 - x0, "h": y1 - y0}]
+        return boxes
 
     def _line_path(self, line: Line2D) -> list[dict[str, float]]:
         ax = line.axes
@@ -982,7 +1129,9 @@ class MatplotlibEngine:
             points = [points[int(i * step)] for i in range(400)]
         return points
 
-    def _line_dataset(self, node_id: str, line: Line2D) -> dict[str, Any] | None:
+    def _line_dataset(
+        self, node_id: str, line: Line2D, label: str | None = None
+    ) -> dict[str, Any] | None:
         try:
             xs = [float(v) for v in line.get_xdata()]
             ys = [float(v) for v in line.get_ydata()]
@@ -1000,7 +1149,7 @@ class MatplotlibEngine:
         y_name = (ax.get_ylabel() if ax is not None else "") or "y"
         return {
             "nodeId": node_id,
-            "label": line.get_label() or "Series",
+            "label": label or line.get_label() or "Series",
             "columns": [
                 {"name": x_name, "values": [p[0] for p in pairs]},
                 {"name": y_name, "values": [p[1] for p in pairs]},
@@ -1010,8 +1159,14 @@ class MatplotlibEngine:
     def render(self) -> View:
         from io import StringIO
 
+        import matplotlib as mpl
+
         buf = StringIO()
-        self._fig.savefig(buf, format="svg")
+        # Scene boxes are figure fractions, so the preview must be the whole figure.
+        # rc ``savefig.bbox: tight`` would crop it and shift every overlay; a
+        # ``bbox_inches=None`` argument falls back to that rc, so override the rc.
+        with mpl.rc_context({"savefig.bbox": "standard"}):
+            self._fig.savefig(buf, format="svg")
         return View(kind="svg", svg=buf.getvalue())
 
     def export(self, fmt: str) -> bytes:
@@ -1282,10 +1437,14 @@ class MatplotlibEngine:
             if node is not None
             else None
         )
+        entry = (
+            self._legend_entry(handle)
+            if command.component in _LEGEND_COMPONENTS
+            else None
+        )
         try:
             self._apply_set(handle, command.component, command.property, command.value)
-            if isinstance(handle, Line2D):
-                self._sync_legend(handle)
+            self._refresh_legend_entry(entry, handle, command.component == "text")
             self._ensure_drawn(self._fig_of(handle))
             result = render_result(self, request_id)
         except Exception as exc:
@@ -1294,8 +1453,9 @@ class MatplotlibEngine:
                     self._apply_set(
                         handle, command.component, command.property, previous
                     )
-                    if isinstance(handle, Line2D):
-                        self._sync_legend(handle)
+                    self._refresh_legend_entry(
+                        entry, handle, command.component == "text"
+                    )
                 except Exception as rollback_error:
                     return fail(
                         request_id,
@@ -1322,6 +1482,8 @@ class MatplotlibEngine:
                     last_error = exc
             if applied == 0:
                 raise last_error or ValueError(prop)
+            if isinstance(handle, ErrorbarContainer):
+                self._apply_caps(handle, prop, value)
             return
         if component == "fill":
             targets = self._fill_targets(handle)
@@ -1346,7 +1508,7 @@ class MatplotlibEngine:
             self._apply_marker(handle, prop, value)
             return
         if component == "text":
-            if isinstance(handle, Line2D) and prop == "content":
+            if isinstance(handle, (Line2D, ErrorbarContainer)) and prop == "content":
                 handle.set_label(str(value))
                 return
             text = self._label_text(handle)
@@ -1379,8 +1541,26 @@ class MatplotlibEngine:
             return
         raise ValueError(f"no setter for {component}.{prop}")
 
+    def _apply_caps(self, container: Any, prop: str, value: Any) -> None:
+        """Error-bar caps are markers: their colour and thickness are marker edges."""
+        caps = _errorbar_parts(container)[1]
+        if not caps:
+            return
+        dpi = float(self._fig_of(caps[0]).dpi)
+        for cap in caps:
+            if prop == "color":
+                hex_ = normalize_hex(value)
+                if hex_ is not None:
+                    cap.set_markeredgecolor(hex_)
+                    cap.set_markerfacecolor(hex_)
+            elif prop == "width":
+                size = parse_size(value)
+                if size is not None:
+                    cap.set_markeredgewidth(_px_to_pt(size, dpi))
+
     def _apply_marker(self, handle: Any, prop: str, value: Any) -> None:
-        if not isinstance(handle, Line2D):
+        handle = _data_line(handle)
+        if handle is None:
             raise ValueError(prop)
         if prop == "shape":
             name = parse_name(value)
@@ -1403,25 +1583,58 @@ class MatplotlibEngine:
             return
         raise ValueError(prop)
 
-    def _sync_legend(self, artist: Any) -> None:
-        ax = getattr(artist, "axes", None)
-        if not isinstance(ax, Axes):
-            return
-        legend = ax.get_legend()
+    def _legend_entry(self, handle: Any) -> tuple[Legend, int] | None:
+        """The legend row that shows ``handle``, matched before an edit changes it.
+
+        A label names the row when exactly one row carries it; otherwise a unique
+        colour match covers legends built with ``labels=``.
+        """
+        probe = _data_line(handle) or next(iter(_iter_artists(handle)), None)
+        if isinstance(handle, (BarContainer, StemContainer)):
+            probe = next(iter(_iter_artists(handle)), None)
+        ax = getattr(probe, "axes", None)
+        legend = ax.get_legend() if isinstance(ax, Axes) else None
         if legend is None:
+            return None
+        texts = [text.get_text() for text in legend.texts]
+        label = handle.get_label() if hasattr(handle, "get_label") else None
+        if label and not str(label).startswith("_") and texts.count(label) == 1:
+            return legend, texts.index(label)
+        color = _primary_hex(handle)
+        proxies = list(getattr(legend, "legend_handles", []) or [])
+        matches = [
+            i
+            for i, proxy in enumerate(proxies)
+            if color is not None and _primary_hex(proxy) == color
+        ]
+        return (legend, matches[0]) if len(matches) == 1 else None
+
+    def _refresh_legend_entry(
+        self, entry: tuple[Legend, int] | None, handle: Any, relabel: bool
+    ) -> None:
+        """Redraw one legend row from its artist; the legend's own options stay.
+
+        The row's text follows the artist's label only when the label was edited,
+        so ``legend(labels=...)`` text survives style edits.
+        """
+        if entry is None:
             return
-        box = self._bbox(legend)
-        loc = getattr(legend, "_loc", 0)
-        title_artist = legend.get_title()
-        title = title_artist.get_text() if title_artist is not None else ""
-        kwargs: dict[str, Any] = {"frameon": bool(legend.get_frame_on())}
-        if title:
-            kwargs["title"] = title
-        if isinstance(loc, (int, str)):
-            kwargs["loc"] = loc
-        new = ax.legend(**kwargs)
-        if box is not None and new is not None:
-            self._apply_legend_bbox(new, box)
+        legend, index = entry
+        rows = _legend_rows(legend)
+        if index >= len(rows):
+            return
+        area, text = rows[index]
+        handler = legend.get_legend_handler(legend.get_legend_handler_map(), handle)
+        if handler is None:
+            return
+        label = handle.get_label() if hasattr(handle, "get_label") else None
+        if relabel and label is not None and not str(label).startswith("_"):
+            text.set_text(str(label))
+        area.get_children().clear()
+        proxy = handler.legend_artist(legend, handle, legend._fontsize, area)
+        proxies = getattr(legend, "legend_handles", None)
+        if isinstance(proxies, list) and index < len(proxies):
+            proxies[index] = proxy
 
     def _apply_layout(self, handle: Any, prop: str, value: Any) -> None:
         if isinstance(handle, Figure):
@@ -1443,16 +1656,16 @@ class MatplotlibEngine:
             xmin, xmax = (float(v) for v in handle.get_xlim())
             ymin, ymax = (float(v) for v in handle.get_ylim())
             if prop == "xMin":
-                handle.set_xlim(number, xmax)
+                _set_limits(handle, "x", number, xmax)
                 return
             if prop == "xMax":
-                handle.set_xlim(xmin, number)
+                _set_limits(handle, "x", xmin, number)
                 return
             if prop == "yMin":
-                handle.set_ylim(number, ymax)
+                _set_limits(handle, "y", number, ymax)
                 return
             if prop == "yMax":
-                handle.set_ylim(ymin, number)
+                _set_limits(handle, "y", ymin, number)
                 return
             raise ValueError(prop)
         raise ValueError(prop)
@@ -1473,10 +1686,7 @@ class MatplotlibEngine:
                 lo = number
             else:
                 hi = number
-            if name == "x":
-                ax.set_xlim(lo, hi)
-            else:
-                ax.set_ylim(lo, hi)
+            _set_limits(ax, name, lo, hi)
             return
         if prop == "ticks":
             ticks = parse_ticks(value)
@@ -1500,12 +1710,17 @@ class MatplotlibEngine:
             # Keep off-screen ticks and the view limits (set_ticks expands the view).
             handle.set_major_locator(mticker.FixedLocator([loc for loc, _, _ in ticks]))
             replacements = iter(labels)
-            handle.set_ticklabels(
-                [
-                    next(replacements) if in_view else label
-                    for _, label, in_view in ticks
-                ]
-            )
+            new_labels = []
+            for _, label, in_view in ticks:
+                if not in_view:
+                    new_labels.append(label)
+                    continue
+                wanted = next(replacements)
+                # An unchanged label keeps its mathtext so it renders the same.
+                new_labels.append(
+                    label if wanted == _plain_tick_label(label) else wanted
+                )
+            handle.set_ticklabels(new_labels)
             return
         if prop == "format":
             kind = parse_name(value)
@@ -1517,9 +1732,18 @@ class MatplotlibEngine:
             kind = parse_name(value)
             if kind is None or kind not in AXIS_SCALES:
                 raise ValueError("scale")
+            locator = handle.get_major_locator()
+            formatter = handle.get_major_formatter()
             if name == "x":
                 ax.set_xscale(kind)
             else:
                 ax.set_yscale(kind)
+            # Ticks the script placed (set_xticks) are data, not a scale default.
+            if isinstance(locator, mticker.FixedLocator):
+                if kind == "log" and any(loc <= 0 for loc in locator.locs):
+                    return
+                handle.set_major_locator(locator)
+                if isinstance(formatter, mticker.FixedFormatter):
+                    handle.set_major_formatter(formatter)
             return
         raise ValueError(prop)

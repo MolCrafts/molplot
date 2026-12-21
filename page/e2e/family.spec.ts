@@ -210,7 +210,7 @@ test("C5.1 C5.2 C7.4 undo and script restore act on the acknowledged figure and 
   await undo.click();
   await expect(width).toHaveValue(before);
   await expect(
-    page.getByRole("button", { name: "Redo", exact: true }),
+    page.getByRole("button", { name: "Redo (Ctrl+Y)", exact: true }),
   ).toBeEnabled();
   await width.fill(changed);
   await width.press("Enter");

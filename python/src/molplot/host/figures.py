@@ -47,6 +47,32 @@ def _ignore_savefig() -> Iterator[None]:
         plt.savefig = orig_plt
 
 
+@contextmanager
+def _ignore_style_sheets() -> Iterator[None]:
+    """Make ``style.use``/``style.context`` no-ops, so a workbench style governs.
+
+    ``molplot.use`` and ``molplot.style`` go through these too. Explicit rcParams
+    assignments and artist keyword arguments stay as the script wrote them.
+    """
+    from contextlib import nullcontext
+
+    import matplotlib.style as mstyle
+
+    orig_use, orig_context = mstyle.use, mstyle.context
+
+    def _use(*_args: Any, **_kwargs: Any) -> None:
+        return None
+
+    def _context(*_args: Any, **_kwargs: Any) -> Any:
+        return nullcontext()
+
+    mstyle.use, mstyle.context = _use, _context  # type: ignore[assignment]
+    try:
+        yield
+    finally:
+        mstyle.use, mstyle.context = orig_use, orig_context
+
+
 def collect_figures(
     ns: dict[str, Any], *, fignums: list[int] | None = None
 ) -> list[Any]:
@@ -77,7 +103,11 @@ def collect_figures(
     return out
 
 
-def load_script(path: str, *, source: bytes | None = None) -> list[Any]:
+def load_script(
+    path: str, *, source: bytes | None = None, keep_style: bool = False
+) -> list[Any]:
+    """Run a figure script. With ``keep_style`` its style-sheet calls are ignored."""
+    from contextlib import nullcontext
     from pathlib import Path
 
     from matplotlib import pyplot as plt
@@ -86,7 +116,7 @@ def load_script(path: str, *, source: bytes | None = None) -> list[Any]:
         source = Path(path).read_bytes()
     ns: dict[str, Any] = {"__name__": "__main__", "__file__": str(Path(path).resolve())}
     before = set(plt.get_fignums())
-    with _ignore_savefig():
+    with _ignore_savefig(), _ignore_style_sheets() if keep_style else nullcontext():
         exec(compile(source, str(path), "exec"), ns)
     created = [num for num in plt.get_fignums() if num not in before]
     figs = collect_figures(ns, fignums=created)

@@ -6,9 +6,11 @@ interface NumberFieldProps
     InputProps,
     "value" | "type" | "onChange" | "min" | "max" | "step"
   > {
-  value: number;
+  /** No single value (mixed members, or unknown): the field shows `placeholder`. */
+  value: number | null | undefined;
   min?: number;
   max?: number;
+  /** Kept for callers; a text field has no stepper. */
   step?: number;
   format?: (value: number) => string;
   onChange: (value: number) => Promise<boolean>;
@@ -18,13 +20,17 @@ const useStyles = makeStyles({
   number: { textAlign: "right", fontVariantNumeric: "tabular-nums" },
 });
 
-/** Keep scientific precision while editing. The spinner step is only an increment. */
+/**
+ * Decimal text entry (C5.1, numeric values): the complete value is parsed and
+ * clamped before one commit. No browser spinner, so units sit in contentAfter.
+ */
 export function NumberField({
   value,
   min,
   max,
-  step,
+  step: _step,
   format = String,
+  placeholder = "Mixed",
   onChange,
   ...props
 }: NumberFieldProps) {
@@ -33,14 +39,12 @@ export function NumberField({
     <CommitInput
       {...props}
       input={{ className: styles.number }}
-      type={format === String ? "number" : "text"}
+      type="text"
       inputMode="decimal"
-      min={min}
-      max={max}
-      step={step}
-      value={format(value)}
+      placeholder={placeholder}
+      value={value == null ? "" : format(value)}
       onCommit={async (draft) => {
-        const parsed = Number(draft);
+        const parsed = Number(draft.trim().replace("\u2212", "-"));
         if (!draft.trim() || !Number.isFinite(parsed)) return false;
         const next = Math.max(
           min ?? -Infinity,

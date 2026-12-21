@@ -770,3 +770,235 @@ def test_failed_render_restores_curve_and_revision(monkeypatch):
     assert to_hex(line.get_color()) == "#112233"
     assert to_hex(legend.get_lines()[0].get_color()) == "#112233"
     assert b"#112233" in engine.export("svg")
+
+
+def test_render_is_whole_figure_under_tight_bbox_rc():
+    """Scene boxes are figure fractions; a cropped preview would shift overlays."""
+    import re
+
+    import matplotlib as mpl
+
+    with mpl.rc_context({"savefig.bbox": "tight"}):
+        fig, ax = plt.subplots(figsize=(3.3, 3.3))
+        ax.plot([1, 2], [1, 2])
+        ax.set_ylabel("long y label")
+        svg = MatplotlibEngine(fig).render().svg
+    width = float(re.search(r'<svg[^>]*\swidth="([\d.]+)pt"', svg).group(1))
+    height = float(re.search(r'<svg[^>]*\sheight="([\d.]+)pt"', svg).group(1))
+    assert width == pytest.approx(3.3 * 72)
+    assert height == pytest.approx(3.3 * 72)
+
+
+def _errorbar_figure():
+    fig, ax = plt.subplots()
+    ax.errorbar(
+        [1, 2, 3], [1, 2, 3], yerr=0.2, marker="o", capsize=3, color="#00b945",
+        label="GAFF",
+    )
+    ax.plot([1, 3], [3, 1], color="#0c5da5", label="other")
+    ax.legend()
+    engine = MatplotlibEngine(fig)
+    node = next(
+        n for n in find_by_role(engine.reflect().root, "series") if n.label == "GAFF"
+    )
+    return fig, ax, engine, node
+
+
+def _legend_row_colors(legend, index):
+    from molplot.engines.matplotlib.engine import _legend_rows
+
+    area, _ = _legend_rows(legend)[index]
+    colors = set()
+    for artist in area.get_children():
+        if hasattr(artist, "get_markeredgecolor") and artist.get_marker() not in (
+            "None", "none", "", None,
+        ):
+            colors.add(to_hex(artist.get_markeredgecolor()))
+        if hasattr(artist, "get_linestyle") and hasattr(artist, "get_color"):
+            color = artist.get_color()
+            if hasattr(color, "ndim") and color.ndim > 1:
+                colors.update(to_hex(c) for c in color)
+            elif artist.get_linestyle() not in ("None", "none", ""):
+                colors.add(to_hex(color))
+    return colors
+
+
+def test_errorbar_recolor_reaches_caps_bars_and_legend():
+    fig, ax, engine, node = _errorbar_figure()
+    container = ax.containers[0]
+    data, caps, bars = container.lines[0], container.lines[1], container.lines[2]
+    result = engine.apply(
+        SetCommand(node.id, "stroke", "color", "#ff0000", engine.revision()), "r1"
+    )
+    assert result.ok, result.error
+    assert to_hex(data.get_color()) == "#ff0000"
+    assert {to_hex(cap.get_markeredgecolor()) for cap in caps} == {"#ff0000"}
+    assert {to_hex(c) for c in bars[0].get_colors()} == {"#ff0000"}
+    legend = ax.get_legend()
+    index = [t.get_text() for t in legend.texts].index("GAFF")
+    assert _legend_row_colors(legend, index) == {"#ff0000"}
+    other = [t.get_text() for t in legend.texts].index("other")
+    assert _legend_row_colors(legend, other) == {"#0c5da5"}
+
+
+def test_errorbar_width_sets_cap_thickness():
+    fig, ax, engine, node = _errorbar_figure()
+    width_px = 3 * fig.dpi / 72
+    assert engine.apply(
+        SetCommand(node.id, "stroke", "width", width_px, engine.revision()), "w"
+    ).ok
+    data, caps, _ = ax.containers[0].lines
+    assert data.get_linewidth() == pytest.approx(3)
+    assert [cap.get_markeredgewidth() for cap in caps] == pytest.approx([3, 3])
+
+
+def test_errorbar_marker_and_label_are_editable():
+    fig, ax, engine, node = _errorbar_figure()
+    assert node.components.marker.shape == "o"
+    assert node.editability["marker"]["shape"] == "editable"
+    assert node.components.text.content == "GAFF"
+    assert engine.apply(
+        SetCommand(node.id, "marker", "shape", "s", engine.revision()), "m"
+    ).ok
+    assert ax.containers[0].lines[0].get_marker() == "s"
+    assert engine.apply(
+        SetCommand(node.id, "text", "content", "GAFF 2", engine.revision()), "t"
+    ).ok
+    assert [t.get_text() for t in ax.get_legend().texts] == ["GAFF 2", "other"] or [
+        t.get_text() for t in ax.get_legend().texts
+    ] == ["other", "GAFF 2"]
+
+
+def test_errorbar_series_has_svg_id_path_and_dataset():
+    from molplot.engines.matplotlib.engine import artist_gid
+
+    fig, ax, engine, node = _errorbar_figure()
+    extras = engine.workbench_extras()
+    assert node.id in extras["paths"]
+    dataset = next(d for d in extras["datasets"] if d["nodeId"] == node.id)
+    assert dataset["label"] == "GAFF"
+    assert dataset["columns"][1]["values"] == [1, 2, 3]
+    assert f'id="{artist_gid(node.id)}"' in engine.render().svg
+
+
+def test_line_edit_keeps_legend_options_and_custom_labels():
+    fig, ax = plt.subplots()
+    (a,) = ax.plot([0, 1], [0, 1], color="#0c5da5", label="A")
+    ax.plot([0, 1], [1, 0], color="#00b945", label="B")
+    ax.legend(handles=[a], labels=["only A renamed"], fontsize=5, ncol=2)
+    engine = MatplotlibEngine(fig)
+    node = next(n for n in find_by_role(engine.reflect().root, "series") if n.label == "A")
+    for prop, value in (("color", "#ff0000"), ("width", 4.0)):
+        assert engine.apply(
+            SetCommand(node.id, "stroke", prop, value, engine.revision()), prop
+        ).ok
+    legend = ax.get_legend()
+    assert [t.get_text() for t in legend.texts] == ["only A renamed"]
+    assert legend.texts[0].get_fontsize() == 5
+    assert legend._ncols == 2
+    assert to_hex(legend.legend_handles[0].get_color()) == "#ff0000"
+
+
+def test_axis_tick_labels_are_host_hit_boxes():
+    fig, ax = plt.subplots()
+    ax.plot([10, 200], [1, 2])
+    ax.set_xlabel("dp")
+    engine = MatplotlibEngine(fig)
+    root = engine.reflect().root
+    x_axis = next(n for n in find_by_role(root, "axis") if n.id.endswith("/axis/x"))
+    (box,) = engine.workbench_extras()["hitBoxes"][x_axis.id]
+    label_box = x_axis.components.geometry.bbox
+    panel = find_by_role(root, "panel")[0].components.geometry.bbox
+    # Between the bottom of the axes and the axis label, spanning the panel width.
+    assert panel.y + panel.h <= box.get("y") + 1e-6
+    assert box["y"] + box["h"] <= label_box.y + 1e-6
+    assert box["w"] > 0.5 * panel.w
+
+
+@pytest.mark.parametrize(
+    ("component", "prop", "node_suffix"),
+    [("axis", "min", "/axis/x"), ("layout", "xMin", "/panel/0")],
+)
+def test_log_axis_rejects_non_positive_limit(component, prop, node_suffix):
+    fig, ax = plt.subplots()
+    ax.plot([10, 200], [1, 2])
+    ax.set_xscale("log")
+    engine = MatplotlibEngine(fig)
+    node = next(
+        n for n in _all_nodes(engine.reflect().root) if n.id.endswith(node_suffix)
+    )
+    before, revision = ax.get_xlim(), engine.revision()
+    result = engine.apply(SetCommand(node.id, component, prop, 0, revision), "z")
+    assert not result.ok
+    assert "positive" in result.error.message
+    assert engine.revision() == revision
+    assert ax.get_xlim() == before
+    good = engine.apply(SetCommand(node.id, component, prop, 5, revision), "g")
+    assert good.ok
+    assert ax.get_xlim()[0] == pytest.approx(5)
+
+
+def _all_nodes(node):
+    yield node
+    for child in node.children:
+        yield from _all_nodes(child)
+
+
+def _axis_node(engine, which="x"):
+    return next(
+        n for n in find_by_role(engine.reflect().root, "axis") if n.id.endswith(f"/axis/{which}")
+    )
+
+
+def test_mathtext_tick_labels_read_as_plain_numbers_and_round_trip():
+    import matplotlib as mpl
+
+    with mpl.rc_context({"axes.formatter.use_mathtext": True}):
+        fig, ax = plt.subplots()
+        ax.plot([0, 200], [0, 1])
+        ax.set_xlim(0, 200)
+        engine = MatplotlibEngine(fig)
+        node = _axis_node(engine)
+        labels = node.components.axis.tickLabels
+        assert labels and not any("$" in label for label in labels), labels
+        assert "100" in labels
+        edited = [*labels[:-1], "end"]
+        assert engine.apply(
+            SetCommand(node.id, "axis", "tickLabels", edited, engine.revision()), "t"
+        ).ok
+        fig.canvas.draw()
+        rendered = [t.get_text() for t in ax.get_xticklabels()]
+        assert rendered[-1] == "end"
+        # Untouched labels keep the mathtext they were drawn with.
+        assert rendered[1].startswith("$\\mathdefault{")
+
+
+def test_scale_change_keeps_ticks_the_script_placed():
+    fig, ax = plt.subplots()
+    ax.plot([10, 200], [1, 2])
+    ax.set_xscale("log")
+    ax.set_xticks([10, 15, 20, 25, 50, 100, 200], ["10", "15", "20", "25", "50", "100", "200"])
+    engine = MatplotlibEngine(fig)
+    node = _axis_node(engine)
+    assert engine.apply(
+        SetCommand(node.id, "axis", "scale", "linear", engine.revision()), "s"
+    ).ok
+    axis = _axis_node(engine).components.axis
+    assert axis.scale == "linear"
+    assert axis.ticks == [10, 15, 20, 25, 50, 100, 200]
+    assert axis.tickLabels == ["10", "15", "20", "25", "50", "100", "200"]
+
+
+def test_auto_format_on_log_axis_uses_log_formatter():
+    from matplotlib import ticker
+
+    fig, ax = plt.subplots()
+    ax.plot([1, 1000], [1, 2])
+    ax.set_xscale("log")
+    engine = MatplotlibEngine(fig)
+    node = _axis_node(engine)
+    assert engine.apply(
+        SetCommand(node.id, "axis", "format", "auto", engine.revision()), "f"
+    ).ok
+    assert isinstance(ax.xaxis.get_major_formatter(), ticker.LogFormatterSciNotation)
+    assert _axis_node(engine).components.axis.format == "auto"

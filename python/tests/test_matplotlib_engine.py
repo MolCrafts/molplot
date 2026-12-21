@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import re
 from pathlib import Path
 
 import matplotlib.pyplot as plt
@@ -240,6 +241,29 @@ def test_legend_bbox_is_editable_and_moves():
     moved = find_node(result.result.scene.root, legend.id).components.geometry.bbox
     _assert_box(moved, target)
     assert engine.render_pdf() != pdf_before
+
+
+@pytest.mark.parametrize("loc", ["best", "upper right", "lower center"])
+def test_drag_translates_svg_legend_by_the_requested_figure_fraction(loc):
+    fig, ax = plt.subplots(figsize=(4, 3), dpi=144)
+    ax.plot([0, 1, 2], [0, 1, 0], label="First curve")
+    ax.legend(loc=loc, frameon=True)
+    engine = MatplotlibEngine(fig)
+    legend = find_by_role(engine.reflect().root, "legend")[0]
+    box = legend.components.geometry.bbox
+
+    def svg_origin():
+        group = engine.render().svg.split('id="legend_1"', 1)[1]
+        point = re.search(r'<path d="M ([\d.-]+) ([\d.-]+)', group)
+        assert point
+        return tuple(map(float, point.groups()))
+
+    x, y = svg_origin()
+    target = dict(x=box.x - 0.1, y=box.y + 0.1, w=box.w, h=box.h)
+    result = _apply(engine, legend, "geometry", "bbox", target, "move-legend")
+    assert result.ok, result.error
+    # SVG uses points, independently of the raster renderer's font hinting.
+    assert svg_origin() == pytest.approx((x - 0.1 * 4 * 72, y + 0.1 * 3 * 72), abs=1e-4)
 
 
 def test_title_bbox_moves_and_keeps_alignment():

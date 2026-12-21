@@ -1207,23 +1207,29 @@ class MatplotlibEngine:
         fig = self._fig_of(legend)
         if hasattr(legend, "set_in_layout"):
             legend.set_in_layout(False)
-        if hasattr(legend, "set_loc"):
-            legend.set_loc("upper left")
-        else:
-            legend._loc = 2
-        anchor_x, anchor_y = box.x, 1.0 - box.y
-        for _ in range(3):
-            legend.set_bbox_to_anchor((anchor_x, anchor_y), transform=fig.transFigure)
-            self._ensure_drawn(fig)
-            actual = self._bbox(legend)
-            if actual is None:
-                return
-            dx = box.x - actual.x
-            dy_down = box.y - actual.y
-            if abs(dx) < 1e-3 and abs(dy_down) < 1e-3:
-                return
-            anchor_x += dx
-            anchor_y -= dy_down
+        # Agg and SVG can measure text differently. Translate the anchor box
+        # without changing which edge of the legend is attached to it.
+        self._ensure_drawn(fig)
+        renderer = fig.canvas.get_renderer()
+        extent = legend.get_window_extent(renderer)
+        anchor = legend.get_bbox_to_anchor()
+        if legend._loc == Legend.codes["best"]:
+            # Freeze the candidate chosen by Matplotlib before moving it.
+            def distance(code: int) -> float:
+                x, y = legend._get_anchored_bbox(code, extent, anchor, renderer)
+                return (x - extent.x0) ** 2 + (y - extent.y0) ** 2
+
+            loc = min((c for c in Legend.codes.values() if c), key=distance)
+            if hasattr(legend, "set_loc"):
+                legend.set_loc(loc)
+            else:
+                legend._loc = loc
+        inverse = fig.transFigure.inverted()
+        current = extent.transformed(inverse)
+        moved = anchor.transformed(inverse).translated(
+            box.x - current.x0, 1.0 - box.y - current.y1
+        )
+        legend.set_bbox_to_anchor(moved, transform=fig.transFigure)
 
     def _apply_panel_bbox(self, ax: Axes, box: BBox) -> None:
         if hasattr(ax, "set_in_layout"):

@@ -35,9 +35,9 @@ repos:
         pass_filenames: false
         stages: [pre-commit]
 
-      - id: editor-conformance
-        name: Fluent editor conformance
-        entry: npm run conformance -w page
+      - id: test-page
+        name: Fluent editor conformance and page tests
+        entry: npm run test:page
         language: system
         pass_filenames: false
         stages: [pre-commit]
@@ -58,3 +58,10 @@ repos:
         language: system
         pass_filenames: false
         stages: [pre-commit, pre-push]
+
+      - id: test-e2e
+        name: browser tests against the Python host
+        entry: npm run test:e2e
+        language: system
+        pass_filenames: false
+        stages: [pre-push]

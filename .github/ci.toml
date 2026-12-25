@@ -1,0 +1,57 @@
+# The checks of this repository: MolCrafts/molcrafts-ci/docs/ci.md.
+[tools]
+python = "3.12"
+node = ".nvmrc"
+
+# Generated files in sync, types, core and page tests, Fluent conformance.
+[check.web]
+paths = [
+  "core/*", "page/*", "examples/*", "presets/*", "schema/*", "scripts/*", "tests/*",
+  "python/src/*", "package*.json", "tsconfig.base.json", ".nvmrc",
+]
+setup = "npm ci"
+run = [
+  "npm run check:presets",
+  "npm run check:schema",
+  "npm run typecheck",
+  "npm run test:core",
+  "npm run test:page",
+]
+
+[check.python]
+paths = ["python/*", "presets/*", "schema/*", "tests/*", "examples/*"]
+os = ["linux", "macos", "windows"]
+python = ["3.10", "3.12"]
+run = "cd python && uv run --extra dev --with pytest-xdist pytest -q -n 4"
+
+# The editor in a browser, against the Python host.
+[check.browser]
+stage = "master"
+setup = "npm ci && npx playwright install --with-deps chromium"
+run = [
+  "uv sync --project python",
+  "npm run test:e2e",
+]
+
+[check.package]
+stage = "master"
+setup = "npm ci"
+run = [
+  "npm run build:core",
+  "npm pack -w core --dry-run",
+  "uv build python --clear",
+  "uvx twine check --strict python/dist/*",
+]
+
+[check.docs]
+stage = "master"
+setup = "npm ci"
+run = [
+  "npm run build:docs-assets",
+  "uv run --project python --only-group doc zensical build --strict",
+]
+
+[check.lint]
+stage = "master"
+setup = "npm ci"
+run = "uvx pre-commit run --all-files --show-diff-on-failure"

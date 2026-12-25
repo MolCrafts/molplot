@@ -21,7 +21,7 @@ mol_project:
   science:
     required: false
   ci:
-    config: .github/workflows/ci.yml
+    config: .github/ci.toml
     local: "npm run check:presets && npm run check:schema && npm run check:biome && npm run typecheck && npm test"
   notes_path: .claude/notes/notes.md
   specs_path: .claude/specs/
@@ -187,19 +187,22 @@ integrate on `dev`, release from `master`.
 
 ## CI
 
-`MolCrafts/molcrafts-ci`, every reference pinned to one commit SHA. The
-workflow files are `test.yml` and `release.yml`; `.github/release.toml`
-declares the publishing targets (`npm`, `pypi`, `github-release`). Two test
-tiers (`test / context`, the shared `context.yml`, decides): the *fast* tier
-runs on a feature-branch push to MolCrafts; the *full* tier on every push to a
-fork (so a branch is proven before its pull request), on `dev`/`master`
-pushes to MolCrafts, on pull requests, tags and dispatches. A pull request
-inside a fork is skipped (its push already ran the full tier).
+Install the hooks once per clone (`npm install` does it when `pre-commit` is on
+the `PATH`), and `molci` once per machine:
 
-| workflow | jobs |
-|---|---|
-| `test.yml` | `test / lint` (presets + schema drift, biome, tsc), `test / core` (core + page rstest, Fluent conformance and editor Playwright), `test / python (os, py)` (fast: ubuntu 3.10; full: ubuntu/macos/windows × 3.10/3.12), `test / package`, `test / docs` (`zensical build --strict`; Cloudflare Pages deploys outside Actions), `test / workflows` (`actions/check-workflows`), `test / result` |
-| `release.yml` | `v*` tag: `release / guard` + `test.yml` + `release / build` + `release / {npm,pypi,github}`; `workflow_dispatch` = dry run (no upload) |
+```bash
+uv tool install "molcrafts-ci @ git+https://github.com/MolCrafts/molcrafts-ci@v1"
+uvx pre-commit install
+```
+
+A commit runs Biome on its own files. A push runs the checks of `.github/ci.toml`
+that it affects: `web` and `python`. `master` runs every check on Linux, with the
+browser tests, the packages and the strict build of the manual, then `python` on
+macOS and Windows; a pull request from a fork gets the push checks on Linux. The
+scheme is described in
+[molcrafts-ci](https://github.com/MolCrafts/molcrafts-ci/blob/dev/docs/ci.md).
+Cloudflare Pages deploys the site; `.github/release.toml` declares the publishing
+targets (`npm`, `pypi`, `github-release`).
 
 Branch rules require only `test / result` (the `ci` ruleset on `dev` and the
 default branch); `protect-master` requires a pull request and blocks force

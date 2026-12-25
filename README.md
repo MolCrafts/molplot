@@ -172,9 +172,11 @@ Both packages are released together under one version number.
 ## Contributing
 
 Changes are submitted as pull requests against the `dev` branch of
-<https://github.com/MolCrafts/molplot>. The required check is the `test`
-workflow, which runs the drift guards for generated files, Biome, the type
-check, the test suites and a strict build of the manual.
+<https://github.com/MolCrafts/molplot>. The checks are
+listed in `.github/ci.toml`: the drift guards for generated files, the type check
+and the test suites run on push, the browser tests, the packages and a strict
+build of the manual on `master`. The push hook needs
+`uv tool install "molcrafts-ci @ git+https://github.com/MolCrafts/molcrafts-ci@v1"`.
 
 ## License
 

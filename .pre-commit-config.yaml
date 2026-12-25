@@ -1,67 +1,24 @@
-# Managed by prek: `prek install`
+# On commit: the staged files. On push: the pushed files, then the checks of
+# .github/ci.toml that the push affects. master tests everything.
+
 default_install_hook_types: [pre-commit, pre-push]
 default_stages: [pre-commit, pre-push]
 
-# Local hooks mirror .github/workflows/test.yml so a green pre-push
-# means a green CI. See CLAUDE.md "Build & test".
 repos:
   - repo: local
     hooks:
-      - id: presets-drift
-        name: presets in sync (build-presets --check)
-        entry: npm run check:presets
-        language: system
-        pass_filenames: false
-        stages: [pre-commit]
-
-      - id: schema-drift
-        name: editor schema in sync (build-schema --check)
-        entry: npm run check:schema
-        language: system
-        pass_filenames: false
-        stages: [pre-commit]
-
+      # The version package-lock.json pins, so `npm install` comes first.
       - id: biome
         name: biome check
-        entry: npm run check:biome
+        entry: npx biome check --no-errors-on-unmatched --files-ignore-unknown=true
         language: system
-        pass_filenames: false
-        stages: [pre-commit]
+        types_or: [javascript, jsx, ts, tsx, json, css]
 
-      - id: typecheck
-        name: tsc typecheck
-        entry: npm run typecheck
+      - id: molci
+        name: molci push
+        entry: molci push
         language: system
         pass_filenames: false
-        stages: [pre-commit]
-
-      - id: test-page
-        name: Fluent editor conformance and page tests
-        entry: npm run test:page
-        language: system
-        pass_filenames: false
-        stages: [pre-commit]
-
-      - id: test-core
-        name: core tests (rstest)
-        entry: npm run test:core
-        language: system
-        pass_filenames: false
-        stages: [pre-commit]
-
-      # Python tests run on commit *and* push so they cannot be skipped by
-      # forgetting a pre-push install. Resolve a Python that has pytest:
-      # VIRTUAL_ENV → repo .venv → python that can import pytest.
-      - id: test-python
-        name: python tests (pytest)
-        entry: bash scripts/run-python-tests.sh
-        language: system
-        pass_filenames: false
-        stages: [pre-commit, pre-push]
-
-      - id: test-e2e
-        name: browser tests against the Python host
-        entry: npm run test:e2e
-        language: system
-        pass_filenames: false
+        always_run: true
+        verbose: true
         stages: [pre-push]

@@ -47,8 +47,9 @@ export function useFigureSvg(
     if (!(svg instanceof SVGSVGElement)) return;
     clearDatumHighlight(svg);
     if (!highlighted) return;
-    const path = findArtistPath(svg, highlighted.nodeId);
-    if (path) paintDatumHighlight(svg, path, highlighted.index);
-  }, [highlighted, svg]);
+    const { nodeId, index } = highlighted;
+    const point = result.datumPoints?.[nodeId]?.[index];
+    if (point) paintDatumHighlight(svg, nodeId, point);
+  }, [highlighted, result.datumPoints, svg]);
   return figure;
 }

@@ -158,6 +158,33 @@ def test_result_reports_actual_dpi_by_scene_figure():
     assert result["figureDpi"] == {first["id"]: 144, second["id"]: 240}
 
 
+def test_datum_points_place_every_data_row_on_the_figure():
+    import numpy as np
+
+    xs = np.linspace(0, 1, 2000)
+    fig, ax = plt.subplots()
+    lines = [
+        # Matplotlib simplifies a dense line to a few SVG vertices.
+        ax.plot(xs, xs**2)[0],
+        # A step line has more SVG vertices than rows.
+        ax.plot([0, 0.3, 0.6], [0.1, 0.9, 0.4], drawstyle="steps-post")[0],
+        # Markers alone draw no line at all.
+        ax.plot([0.2, 0.5], [0.3, 0.8], "o")[0],
+        # The gap is no row of the table.
+        ax.plot([0, 0.4, 0.8], [0.2, np.nan, 0.6])[0],
+    ]
+    payload = Session(fig, script=None).result_payload("points")
+    assert len(payload["datasets"]) == len(lines)
+    for line, dataset in zip(lines, payload["datasets"], strict=True):
+        x, y = (np.array(column["values"]) for column in dataset["columns"])
+        expected = fig.transFigure.inverted().transform(
+            line.axes.transData.transform(np.column_stack([x, y]))
+        )
+        points = payload["datumPoints"][dataset["nodeId"]]
+        assert np.allclose([p["x"] for p in points], expected[:, 0])
+        assert np.allclose([p["y"] for p in points], 1 - expected[:, 1])
+
+
 def test_result_reports_figure_count():
     client = _client()
     result = client.get("/api/result").json()

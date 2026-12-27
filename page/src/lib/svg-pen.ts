@@ -126,6 +126,8 @@ export function hitSvgSeries(
     const scale = ctm ? Math.hypot(ctm.a, ctm.b) || 1 : 1;
     const slop = 20 / scale;
     const probe = path.cloneNode(true) as SVGPathElement;
+    // Matplotlib writes the line width in `style`, which wins over attributes.
+    probe.removeAttribute("style");
     probe.setAttribute("fill", "none");
     probe.setAttribute("stroke", "currentColor");
     probe.setAttribute("stroke-width", String(slop));
@@ -151,23 +153,30 @@ export function clearDatumHighlight(svg: SVGSVGElement): void {
   svg.querySelector(`#${DATUM_ID}`)?.remove();
 }
 
-/** Draw the selection at the SVG path vertex with the selected row index. */
+/** Mark a figure-fraction point of a series, clipped like the series itself. */
 export function paintDatumHighlight(
   svg: SVGSVGElement,
-  path: SVGPathElement,
-  index: number,
+  nodeId: string,
+  point: { x: number; y: number },
 ): void {
-  const d = path.getAttribute("d");
-  if (!d) return;
-  const point = pathVertices(d)[index];
-  if (!point) return;
+  const { x, y, width, height } = svg.viewBox.baseVal;
+  const artist = svg.querySelector(`#${CSS.escape(artistGid(nodeId))}`);
+  const clipped = artist?.hasAttribute("clip-path")
+    ? artist
+    : artist?.querySelector("[clip-path]");
   const group = document.createElementNS(SVG_NS, "g");
   group.setAttribute("id", DATUM_ID);
   group.setAttribute("pointer-events", "none");
-  const clip = path.getAttribute("clip-path");
+  const clip = clipped?.getAttribute("clip-path");
   if (clip) group.setAttribute("clip-path", clip);
   group.appendChild(
-    square(point.x, point.y, SELECTION.datum, paperSelection, figurePaper),
+    square(
+      x + point.x * width,
+      y + point.y * height,
+      SELECTION.datum,
+      paperSelection,
+      figurePaper,
+    ),
   );
   svg.append(group);
 }

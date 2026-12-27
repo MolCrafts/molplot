@@ -1,5 +1,11 @@
-import { describe, expect, it } from "@rstest/core";
-import { artistGid, pathVertices, sampleAnchors } from "@/lib/svg-pen";
+import { afterEach, describe, expect, it, rs } from "@rstest/core";
+import {
+  artistGid,
+  hitSvgSeries,
+  paintDatumHighlight,
+  pathVertices,
+  sampleAnchors,
+} from "@/lib/svg-pen";
 
 describe("artistGid", () => {
   it("mirrors the Python SVG id", () => {
@@ -23,10 +29,53 @@ L 211.696364 90.9
   });
 });
 
-describe("datum vertex", () => {
-  it("addresses a table row by path vertex index", () => {
-    const d = "M 0 0 L 10 20 L 30 10";
-    expect(pathVertices(d)[1]).toEqual({ x: 10, y: 20 });
+function parse(markup: string): SVGSVGElement {
+  const host = document.createElement("div");
+  host.innerHTML = markup;
+  return host.querySelector("svg") as SVGSVGElement;
+}
+
+describe("datum highlight", () => {
+  it("marks the row's place on the figure, clipped like its series", () => {
+    const svg = parse(
+      '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 200"><g id="molplot-s"><path d="M 0 0 L 1 1" clip-path="url(#axes)"/></g></svg>',
+    );
+    paintDatumHighlight(svg, "s", { x: 0.75, y: 0.25 });
+    const group = svg.querySelector("#molplot-datum");
+    const mark = group?.querySelector("rect");
+    const centre = (from: string, size: string) =>
+      Number(mark?.getAttribute(from)) + Number(mark?.getAttribute(size)) / 2;
+    expect([centre("x", "width"), centre("y", "height")]).toEqual([300, 50]);
+    expect(group?.getAttribute("clip-path")).toBe("url(#axes)");
+  });
+});
+
+describe("hitSvgSeries", () => {
+  afterEach(() => {
+    rs.restoreAllMocks();
+  });
+
+  it("tests a widened stroke, not the line width in matplotlib's style", () => {
+    const svg = parse(
+      '<svg xmlns="http://www.w3.org/2000/svg"><g id="molplot-s"><path d="M 0 0 L 100 0" style="fill: none; stroke-width: 1.5"/></g></svg>',
+    );
+    rs.spyOn(svg, "createSVGPoint").mockReturnValue({
+      matrixTransform: () => ({ x: 50, y: 8 }),
+    } as never);
+    rs.spyOn(SVGPathElement.prototype, "getScreenCTM").mockReturnValue({
+      a: 1,
+      b: 0,
+      inverse: () => ({}),
+    } as never);
+    // As in a browser, the style wins over the presentation attribute.
+    rs.spyOn(SVGPathElement.prototype, "isPointInStroke").mockImplementation(
+      function (this: SVGPathElement, point) {
+        const width =
+          this.style.strokeWidth || this.getAttribute("stroke-width") || "0";
+        return Math.abs(point?.y ?? 0) <= Number.parseFloat(width) / 2;
+      },
+    );
+    expect(hitSvgSeries(svg, 50, 8, ["s"])).toBe("s");
   });
 });
 

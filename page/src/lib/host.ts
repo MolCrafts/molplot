@@ -132,6 +132,8 @@ export interface HostResult extends RenderResult {
   /** Extra click targets per node, figure fraction (tick labels of an axis). */
   hitBoxes?: Record<string, BBox[]>;
   datasets?: Dataset[];
+  /** Where each data-table row is drawn, figure fraction; null: nowhere. */
+  datumPoints?: Record<string, (PathPoint | null)[]>;
   style?: StyleState;
 }
 

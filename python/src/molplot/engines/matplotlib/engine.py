@@ -1555,6 +1555,7 @@ class MatplotlibEngine:
         """Host-only path overlays and tabular series data. Not Core Scene."""
         paths: dict[str, list[dict[str, float]]] = {}
         datasets: list[dict[str, Any]] = []
+        datum_points: dict[str, list[dict[str, float] | None]] = {}
         for node_id, handle in self._handles.items():
             obj = _data_line(handle)
             if obj is None:
@@ -1565,9 +1566,13 @@ class MatplotlibEngine:
             dataset = self._line_dataset(node_id, obj, handle.get_label())
             if dataset is not None:
                 datasets.append(dataset)
+                datum_points[node_id] = self._datum_points(obj)
         return {
             "paths": paths,
             "datasets": datasets,
+            # Apart from ``datasets``: a saved document recognises its figure by
+            # those values, and a layout change must not break the match.
+            "datumPoints": datum_points,
             "hitBoxes": {
                 **self._tick_label_boxes(),
                 **self._errorbar_boxes(),
@@ -1747,19 +1752,38 @@ class MatplotlibEngine:
             points = [points[int(i * step)] for i in range(400)]
         return points
 
-    def _line_dataset(
-        self, node_id: str, line: Line2D, label: str | None = None
-    ) -> dict[str, Any] | None:
+    def _line_rows(self, line: Line2D) -> list[tuple[float, float]]:
+        """The finite data points of ``line``: the rows of its data table."""
         try:
             xs = [float(v) for v in line.get_xdata()]
             ys = [float(v) for v in line.get_ydata()]
         except Exception:
-            return None
-        pairs = [
+            return []
+        return [
             (x, y)
             for x, y in zip(xs, ys, strict=False)
             if math.isfinite(x) and math.isfinite(y)
         ]
+
+    def _datum_points(self, line: Line2D) -> list[dict[str, float] | None]:
+        """Each table row's place on the figure (fractions, y down).
+
+        The SVG path cannot tell: Matplotlib drops vertices of a dense line,
+        adds some to a step line and draws none for markers alone. ``None`` is
+        a row the axis scale cannot place.
+        """
+        to_figure = line.get_transform() - self._fig_of(line).transFigure
+        return [
+            {"x": float(x), "y": 1.0 - float(y)}
+            if math.isfinite(x) and math.isfinite(y)
+            else None
+            for x, y in to_figure.transform(self._line_rows(line))
+        ]
+
+    def _line_dataset(
+        self, node_id: str, line: Line2D, label: str | None = None
+    ) -> dict[str, Any] | None:
+        pairs = self._line_rows(line)
         if not pairs:
             return None
         ax = line.axes

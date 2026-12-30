@@ -175,8 +175,9 @@ Each package's `dist/` is for publish only.
 
 ## Release
 
-Tag `v*` runs `release.yml`: `test.yml` on the tag, the tag checked against
-`core/package.json` and `python/pyproject.toml`, then (MolCrafts only)
+Tag `v*` runs `release.yml`: the tag must be the version in
+`core/package.json` and `python/pyproject.toml`, on `master`, with `test.yml`
+passed there; then (MolCrafts only)
 `release / npm` (OIDC trusted publishing, npm 11, `npm publish -w core
 --provenance`, environment `npm`), `release / pypi` (OIDC, environment
 `pypi`) and `release / github` (the GitHub release). `workflow_dispatch` is a
@@ -201,8 +202,7 @@ browser tests, the packages and the strict build of the manual, then `python` on
 macOS and Windows; a pull request from a fork gets the push checks on Linux. The
 scheme is described in
 [molcrafts-ci](https://github.com/MolCrafts/molcrafts-ci/blob/dev/docs/ci.md).
-Cloudflare Pages deploys the site; `.github/release.toml` declares the publishing
-targets (`npm`, `pypi`, `github-release`).
+Cloudflare Pages deploys the site.
 
 Branch rules require only `test / result` (the `ci` ruleset on `dev` and the
 default branch); `protect-master` requires a pull request and blocks force

@@ -5,6 +5,7 @@ import { expect, type FrameLocator, type Page, test } from "@playwright/test";
 import type { VegaFigureSession } from "../../core/src/figure_session";
 import { accessibilityViolations } from "./axe";
 import { clickCurve, expectClearQuickPanel } from "./geometry";
+import { redoCommand, undoCommand } from "./history";
 import { openReport } from "./report";
 import { port, python, root } from "./runtime";
 
@@ -408,13 +409,9 @@ test("C5.1 C9.1 browser-only Vega edit exports the selected layer and preserves 
   );
   expect(strokes).toContain("#cc3344");
   expect(strokes).toContain("#112233");
-  await page
-    .getByRole("button", { name: "Undo last edit (Ctrl+Z)", exact: true })
-    .click();
+  await page.getByRole("button", { name: undoCommand, exact: true }).click();
   await expect(canvas.locator('path[stroke="#112233"]')).toHaveCount(2);
-  await page
-    .getByRole("button", { name: "Redo (Ctrl+Y)", exact: true })
-    .click();
+  await page.getByRole("button", { name: redoCommand, exact: true }).click();
   await expect(canvas.locator('path[stroke="#cc3344"]')).toHaveCount(1);
   const saving = page.waitForEvent("download");
   await page.getByRole("button", { name: "Save editable figure" }).click();
@@ -431,7 +428,7 @@ test("C5.1 C9.1 browser-only Vega edit exports the selected layer and preserves 
   });
   await expect(canvas.locator('path[stroke="#cc3344"]')).toHaveCount(1);
   await expect(
-    page.getByRole("button", { name: "Undo last edit (Ctrl+Z)", exact: true }),
+    page.getByRole("button", { name: undoCommand, exact: true }),
   ).toBeDisabled();
   await setLineColor(page, "#990077");
   await expect(canvas.locator('path[stroke="#990077"]')).toHaveCount(1);
@@ -500,9 +497,7 @@ test("C5.1 C9.1 Matplotlib edit exports the changed curve alongside its original
     await svg.text(),
   );
   expect(strokes).toEqual(["rgb(204, 51, 68)", controlStroke]);
-  await page
-    .getByRole("button", { name: "Undo last edit (Ctrl+Z)", exact: true })
-    .click();
+  await page.getByRole("button", { name: undoCommand, exact: true }).click();
   await expect(
     selected.locator("#molplot-figure-0-panel-0-series-0 path").first(),
   ).not.toHaveCSS("stroke", "rgb(204, 51, 68)");
@@ -528,9 +523,7 @@ test("C5.1 C9.1 Matplotlib edit exports the changed curve alongside its original
     await undoExport.text(),
   );
   expect(exportedStroke).toBe(undoneStroke);
-  await page
-    .getByRole("button", { name: "Redo (Ctrl+Y)", exact: true })
-    .click();
+  await page.getByRole("button", { name: redoCommand, exact: true }).click();
   await expect(
     selected.locator("#molplot-figure-0-panel-0-series-0 path").first(),
   ).toHaveCSS("stroke", "rgb(204, 51, 68)");
@@ -717,9 +710,7 @@ test("C5.1 C8.3 C9.1 a packaged report opens its mounted figure in the workbench
   });
   expect(modes.svg).toContain("#cc3344");
   await chart.getByRole("button", { name: "Edit figure" }).click();
-  await editor
-    .getByRole("button", { name: "Undo last edit (Ctrl+Z)", exact: true })
-    .click();
+  await editor.getByRole("button", { name: undoCommand, exact: true }).click();
   await expect(canvas.locator('path[stroke="#123456"]')).toHaveCount(1);
   await editor.getByRole("button", { name: "Export", exact: true }).click();
   const download = page.waitForEvent("download");

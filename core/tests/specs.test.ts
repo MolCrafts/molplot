@@ -189,7 +189,10 @@ describe("barSpec", () => {
       ),
     );
     expect(spec.layer.length).toBe(2);
-    expect(spec.layer[1].data).toEqual({ name: "line" });
+    expect(spec.layer[1].data).toEqual({
+      name: "line",
+      values: [{ s: "b", i: 0, key: "b", cat: "x", val: 1 }],
+    });
   });
 });
 

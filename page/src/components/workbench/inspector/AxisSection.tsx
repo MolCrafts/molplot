@@ -1,4 +1,4 @@
-import { Field, makeStyles, Select, Text } from "@fluentui/react-components";
+import { Field, makeStyles, Select, Switch } from "@fluentui/react-components";
 import type { Node } from "@molcrafts/molplot/semantic";
 import type { JSX } from "react";
 import { NumberField } from "@/components/workbench/NumberField";
@@ -45,30 +45,22 @@ export function AxisSection({
       {showLimits ? (
         <>
           <Field label="Min">
-            {axis?.min == null ? (
-              <Text>—</Text>
-            ) : (
-              <NumberField
-                value={axis.min}
-                step={0.1}
-                format={formatScience}
-                disabled={editState(node, "axis", "min") !== "editable"}
-                onChange={(value) => onSet("axis", "min", value)}
-              />
-            )}
+            <NumberField
+              value={axis?.min}
+              step={0.1}
+              format={formatScience}
+              disabled={editState(node, "axis", "min") !== "editable"}
+              onChange={(value) => onSet("axis", "min", value)}
+            />
           </Field>
           <Field label="Max">
-            {axis?.max == null ? (
-              <Text>—</Text>
-            ) : (
-              <NumberField
-                value={axis.max}
-                step={0.1}
-                format={formatScience}
-                disabled={editState(node, "axis", "max") !== "editable"}
-                onChange={(value) => onSet("axis", "max", value)}
-              />
-            )}
+            <NumberField
+              value={axis?.max}
+              step={0.1}
+              format={formatScience}
+              disabled={editState(node, "axis", "max") !== "editable"}
+              onChange={(value) => onSet("axis", "max", value)}
+            />
           </Field>
         </>
       ) : null}
@@ -99,6 +91,13 @@ export function AxisSection({
             </option>
           ))}
         </Select>
+      </Field>
+      <Field label="Grid">
+        <Switch
+          checked={axis?.grid ?? false}
+          disabled={editState(node, "axis", "grid") !== "editable"}
+          onChange={(_, data) => void onSet("axis", "grid", data.checked)}
+        />
       </Field>
       <Field className={styles.list} label="Ticks">
         <CommitInput

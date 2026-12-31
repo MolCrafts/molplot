@@ -94,8 +94,10 @@ export function useHostSession(initialFigure?: VegaFigureSession) {
           if (
             id === selected.current &&
             snapshot.result &&
-            snapshot.status === "live" &&
-            revision > snapshot.result.revision
+            // An error may leave the shown figure behind the host: retry it.
+            (snapshot.status === "error" ||
+              (snapshot.status === "live" &&
+                revision > snapshot.result.revision))
           )
             await queue.reload();
         }

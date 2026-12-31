@@ -92,6 +92,7 @@ class Axis:
     tickLabels: list[str] | None = None
     format: str | None = None
     scale: str | None = None
+    grid: bool | None = None
 
 @dataclass
 class Binding:

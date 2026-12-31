@@ -3,17 +3,25 @@ import {
   AccordionHeader,
   AccordionItem,
   AccordionPanel,
+  Body1,
   Body1Strong,
   Caption1,
   makeStyles,
   tokens,
 } from "@fluentui/react-components";
-import type { ReactNode } from "react";
+import { createContext, type ReactNode, useContext } from "react";
+
+/** Nested sections read as subsections: regular weight under a strong title. */
+const Nested = createContext(false);
 
 const useStyles = makeStyles({
+  // The title keeps one line; a long detail (a script name) truncates instead.
+  title: { flexShrink: 0, whiteSpace: "nowrap" },
   detail: {
-    marginInlineStart: "auto",
+    flex: "1 1 0",
     minWidth: 0,
+    marginInlineStart: tokens.spacingHorizontalS,
+    textAlign: "end",
     overflow: "hidden",
     textOverflow: "ellipsis",
     whiteSpace: "nowrap",
@@ -42,11 +50,13 @@ export function InspectorSection({
   detail?: string;
 }) {
   const styles = useStyles();
+  const nested = useContext(Nested);
+  const Title = nested ? Body1 : Body1Strong;
   return (
     <Accordion collapsible defaultOpenItems={open ? [title] : []}>
       <AccordionItem value={title}>
         <AccordionHeader size="small" button={{ "aria-label": title }}>
-          <Body1Strong>{title}</Body1Strong>
+          <Title className={styles.title}>{title}</Title>
           {detail && (
             <Caption1 title={detail} className={styles.detail}>
               {detail}
@@ -59,7 +69,7 @@ export function InspectorSection({
           className={styles.fields}
           style={{ gridTemplateColumns: `repeat(${columns}, minmax(0, 1fr))` }}
         >
-          {children}
+          <Nested.Provider value={true}>{children}</Nested.Provider>
         </AccordionPanel>
       </AccordionItem>
     </Accordion>

@@ -24,14 +24,32 @@ interface Snapshot {
 }
 
 /**
+ * Values computed from the scene the user saw: a moved box keeps the other
+ * edges, tick labels match that scene's tick count. Rebasing one onto a newer
+ * revision would silently undo whatever changed in between.
+ */
+function derivedFromScene(edit: Edit): boolean {
+  return (
+    edit.type === "set" &&
+    ((edit.component === "geometry" && edit.property === "bbox") ||
+      (edit.component === "axis" &&
+        (edit.property === "ticks" || edit.property === "tickLabels")))
+  );
+}
+
+/**
  * One queue owns one figure's last acknowledged result. Loads and edits run
- * in submission order. Each edit is posted once, using the revision at its
- * turn in the queue. Changing the displayed figure only changes the subscriber.
+ * in submission order. Each edit is posted once. An absolute property value
+ * uses the revision at its turn in the queue; a value derived from the scene
+ * keeps the revision the user saw and is refused if the figure moved on.
+ * Changing the displayed figure only changes the subscriber.
  */
 export class FigureSession {
   private snapshot: Snapshot = { result: null, status: "loading" };
   private listeners = new Set<() => void>();
   private tail = Promise.resolve(true);
+  /** The shown result is known to be behind the host until a load succeeds. */
+  private outdated = false;
 
   constructor(
     readonly transport: Transport,
@@ -73,6 +91,7 @@ export class FigureSession {
 
   private async load() {
     this.publish("live", await this.transport.read());
+    this.outdated = false;
   }
 
   reload = () => this.enqueue("load", () => this.load());
@@ -93,10 +112,22 @@ export class FigureSession {
         : edit.type;
     let reply: HostApplyResult | undefined;
     let detail = "The edit could not be applied.";
+    const seen = derivedFromScene(edit)
+      ? this.snapshot.result?.revision
+      : undefined;
     await this.enqueue(kind, async () => {
       try {
         const current = this.snapshot.result;
         if (!current) throw new Error("Load the figure before editing it.");
+        if (this.outdated)
+          throw new Error(
+            "The figure is out of date. Reload it before editing.",
+          );
+        if (seen !== undefined && current.revision !== seen) {
+          throw new Error(
+            "The figure changed before this edit was sent. Make the edit again.",
+          );
+        }
         if (
           observedRevision !== undefined &&
           current.revision !== observedRevision
@@ -124,7 +155,9 @@ export class FigureSession {
         }
         const error = reply.error;
         if (error?.code === "stale_revision") {
-          this.publish("loading", null);
+          // Keep showing the last figure while the current one loads.
+          this.outdated = true;
+          this.publish("loading");
           try {
             await this.load();
           } catch (cause) {

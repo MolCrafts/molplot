@@ -33,6 +33,7 @@ export function Inspector({
   onSelect,
   applying,
   onExample,
+  editText = 0,
 }: {
   result: HostResult;
   selectedId: string | null;
@@ -42,6 +43,8 @@ export function Inspector({
   onSelect: (id: string) => void;
   applying: boolean;
   onExample?: () => void;
+  /** Bumped to start editing the selected node's text. */
+  editText?: number;
 }): JSX.Element {
   const styles = useStyles();
 
@@ -52,7 +55,7 @@ export function Inspector({
 
   return (
     <div className={styles.inspector}>
-      <Fragment key={node.id}>
+      <Fragment key={`${node.id}:${editText}`}>
         <header className={styles.identity}>
           <Body1Strong>{nodeTitle(node)}</Body1Strong>
           <Caption1>
@@ -88,7 +91,7 @@ export function Inspector({
           <MarkerSection node={node} onSet={setValue} />
         ) : null}
         {node.components.text ? (
-          <TextSection node={node} onSet={setValue} />
+          <TextSection node={node} onSet={setValue} focus={editText > 0} />
         ) : null}
         {node.components.typography ? (
           <TypographySection node={node} onSet={setValue} />

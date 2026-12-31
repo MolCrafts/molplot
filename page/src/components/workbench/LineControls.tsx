@@ -1,4 +1,4 @@
-import { Field, makeStyles, Select, Text } from "@fluentui/react-components";
+import { Field, makeStyles, Select } from "@fluentui/react-components";
 import type { Node } from "@molcrafts/molplot/semantic";
 import type { SetProperty } from "@/lib/edits";
 import { formatSize } from "@/lib/format";
@@ -55,28 +55,26 @@ export function LineControls({
         size={inspector ? "medium" : "small"}
         label={hidden ? undefined : widthLabel}
       >
-        {stroke.width === undefined ? (
-          <Text>—</Text>
-        ) : (
-          <NumberField
-            aria-label={widthLabel}
-            size={inspector ? "medium" : "small"}
-            className={
-              inspector
-                ? undefined
-                : surface === "quick"
-                  ? styles.quickWidth
-                  : styles.width
-            }
-            contentAfter="pt"
-            value={pxToPt(stroke.width, dpi)}
-            format={inspector ? formatSize : undefined}
-            min={0.1}
-            step={0.1}
-            disabled={disabled("width")}
-            onChange={(v) => onSet("stroke", "width", ptToPx(v, dpi))}
-          />
-        )}
+        <NumberField
+          aria-label={widthLabel}
+          size={inspector ? "medium" : "small"}
+          className={
+            inspector
+              ? undefined
+              : surface === "quick"
+                ? styles.quickWidth
+                : styles.width
+          }
+          contentAfter="pt"
+          value={
+            stroke.width === undefined ? undefined : pxToPt(stroke.width, dpi)
+          }
+          format={inspector ? formatSize : undefined}
+          min={0.1}
+          step={0.1}
+          disabled={disabled("width")}
+          onChange={(v) => onSet("stroke", "width", ptToPx(v, dpi))}
+        />
       </Field>
       <Field
         size={inspector ? "medium" : "small"}

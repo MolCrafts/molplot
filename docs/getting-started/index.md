@@ -18,7 +18,7 @@ Start in Python — that is the shortest path to a figure:
 ```python
 import molplot
 
-fig, ax = molplot.line(
+fig, ax = molplot.charts.line(
     [{"id": "A", "x": t, "y": conv_a}, {"id": "B", "x": t, "y": conv_b}],
     x_label="x",
     y_label="y",

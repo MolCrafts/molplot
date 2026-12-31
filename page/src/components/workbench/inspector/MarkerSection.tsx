@@ -1,4 +1,4 @@
-import { Field, Select, Text } from "@fluentui/react-components";
+import { Field, Select } from "@fluentui/react-components";
 import type { Node } from "@molcrafts/molplot/semantic";
 import type { JSX } from "react";
 import { ColorField } from "@/components/workbench/FigureFields";
@@ -36,19 +36,15 @@ export function MarkerSection({
         </Select>
       </Field>
       <Field label="Size">
-        {marker?.size == null ? (
-          <Text>—</Text>
-        ) : (
-          <NumberField
-            value={marker.size}
-            min={0.1}
-            step={0.1}
-            format={formatSize}
-            disabled={editState(node, "marker", "size") !== "editable"}
-            onChange={(value) => onSet("marker", "size", value)}
-            contentAfter="pt"
-          />
-        )}
+        <NumberField
+          value={marker?.size}
+          min={0.1}
+          step={0.1}
+          format={formatSize}
+          disabled={editState(node, "marker", "size") !== "editable"}
+          onChange={(value) => onSet("marker", "size", value)}
+          contentAfter="pt"
+        />
       </Field>
       <ColorField
         label="Fill"

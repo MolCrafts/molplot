@@ -1,4 +1,4 @@
-import { Field, Text } from "@fluentui/react-components";
+import { Field } from "@fluentui/react-components";
 import type { Node } from "@molcrafts/molplot/semantic";
 import type { JSX } from "react";
 import { AxisSection } from "@/components/workbench/inspector/AxisSection";
@@ -26,17 +26,13 @@ export function AxesSection({
     const value = layout?.[property];
     return (
       <Field label={label}>
-        {value == null ? (
-          <Text>—</Text>
-        ) : (
-          <NumberField
-            value={value}
-            step={0.1}
-            format={formatScience}
-            disabled={editState(node, "layout", property) !== "editable"}
-            onChange={(next) => onSet("layout", property, next)}
-          />
-        )}
+        <NumberField
+          value={value}
+          step={0.1}
+          format={formatScience}
+          disabled={editState(node, "layout", property) !== "editable"}
+          onChange={(next) => onSet("layout", property, next)}
+        />
       </Field>
     );
   };

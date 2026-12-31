@@ -2,14 +2,15 @@ import { join } from "node:path";
 import { expect, test } from "@playwright/test";
 import { accessibilityViolations } from "./axe";
 import { bounds } from "./geometry";
+import { redoCommand, undoCommand } from "./history";
 import { openReport } from "./report";
 import { root } from "./runtime";
 
 const commands = [
   "Open Vega-Lite file",
   "Save editable figure",
-  "Undo last edit",
-  "Redo",
+  undoCommand,
+  redoCommand,
   "Restore script style",
   "Canvas grid",
   "Fit canvas (F)",

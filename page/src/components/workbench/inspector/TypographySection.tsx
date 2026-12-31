@@ -1,4 +1,4 @@
-import { Field, Select, Text } from "@fluentui/react-components";
+import { Field, Select } from "@fluentui/react-components";
 import type { Node } from "@molcrafts/molplot/semantic";
 import type { JSX } from "react";
 import { ColorField } from "@/components/workbench/FigureFields";
@@ -26,19 +26,15 @@ export function TypographySection({
         onChange={(value) => onSet("typography", "color", value)}
       />
       <Field label="Size">
-        {typo?.size == null ? (
-          <Text>—</Text>
-        ) : (
-          <NumberField
-            value={typo.size}
-            min={1}
-            step={0.1}
-            format={formatSize}
-            disabled={editState(node, "typography", "size") !== "editable"}
-            onChange={(value) => onSet("typography", "size", value)}
-            contentAfter="pt"
-          />
-        )}
+        <NumberField
+          value={typo?.size}
+          min={1}
+          step={0.1}
+          format={formatSize}
+          disabled={editState(node, "typography", "size") !== "editable"}
+          onChange={(value) => onSet("typography", "size", value)}
+          contentAfter="pt"
+        />
       </Field>
       <Field label="Weight">
         <Select

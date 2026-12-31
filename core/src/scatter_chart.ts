@@ -1,5 +1,5 @@
 import { VegaChart } from "./chart_base";
-import { scatterSpec, type VegaLiteSpec } from "./specs";
+import { scatterRows, scatterSpec, type VegaLiteSpec } from "./specs";
 import type { ChartTheme } from "./theme";
 import type { ScatterChartConfig, ScatterClickEvent } from "./types";
 
@@ -43,19 +43,6 @@ export class ScatterChart extends VegaChart {
     };
   }
 
-  private pointRows(): Record<string, unknown>[] {
-    const colorArr = Array.isArray(this.config.marker?.color)
-      ? (this.config.marker?.color as (string | number)[])
-      : null;
-    return this.config.points.map((p, i) => ({
-      i,
-      x: p.x,
-      y: p.y,
-      customdata: p.customdata,
-      c: colorArr ? colorArr[i] : undefined,
-    }));
-  }
-
   private highlightRows(): Record<string, unknown>[] {
     const idx = this.highlightIndex;
     if (idx === null || idx < 0 || idx >= this.config.points.length) return [];
@@ -64,7 +51,10 @@ export class ScatterChart extends VegaChart {
   }
 
   protected datasets(): Record<string, unknown[]> {
-    return { table: this.pointRows(), highlight: this.highlightRows() };
+    return {
+      table: scatterRows(this.config).values,
+      highlight: this.highlightRows(),
+    };
   }
 
   protected buildSpec(

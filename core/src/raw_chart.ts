@@ -91,6 +91,7 @@ export class RawChart extends VegaChart {
       ? deepMergeConfig(baseConfig, stripFrozenTypeSizes(authorConfig))
       : baseConfig;
 
+    if (spec.concat || spec.vconcat || spec.hconcat) return { ...spec, config };
     const {
       width: _authorWidth,
       height: _authorHeight,
@@ -122,7 +123,14 @@ export class RawChart extends VegaChart {
     // zoomX_* signals when top-level params + multi-layer are combined).
     if (layers && layers.length > 0) {
       const nextLayers = layers.map((layer, i) => {
-        if (i !== 0) return layer;
+        if (
+          i !==
+          Math.max(
+            0,
+            layers.findIndex((l) => l.params),
+          )
+        )
+          return layer;
         return {
           ...layer,
           params: mergeZoomParams(layer.params, zoom),

@@ -37,9 +37,15 @@ export { RawChart } from "./raw_chart";
 export { ScatterChart } from "./scatter_chart";
 // Vega-Lite spec builders -------------------------------------------------
 export {
+  type Annotation,
+  annotateSpec,
   barSpec,
   ganttSpec,
+  type IntervalConfig,
+  intervalSpec,
   lineSpec,
+  type Panel,
+  panelsSpec,
   type SpecSize,
   scatterSpec,
   type VegaLiteSpec,
@@ -62,6 +68,7 @@ export {
 // Shared config / event types ----------------------------------------------
 export type {
   AxisConfig,
+  Bounds,
   LegendConfig,
   LineChartClickEvent,
   LineChartConfig,
@@ -72,4 +79,5 @@ export type {
   ScatterPoint,
   SeriesPoint,
   ThemeMode,
+  Uncertainty,
 } from "./types";

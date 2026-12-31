@@ -245,9 +245,13 @@ def test_restore_refuses_changed_source_and_ambiguous_edit_atomically(tmp_path):
         "/api/commands", json={"figureId": other["id"], "command": raw}
     ).json()
     assert changed["ok"]
-    saved.write_text(
-        client.get("/api/source", params={"figure": other["id"], "r": 3}).text
-    )
+    document = client.get("/api/source", params={"figure": other["id"], "r": 3}).json()
+    # Ordinals tell the two "curve" series apart. A document saved before them
+    # names both, and without a matching node id the edit is ambiguous.
+    second = document["edits"][1]
+    second["target"] = [part[:2] for part in second["target"]]
+    second["nodeId"] = "figure/0/panel/0/series/9"
+    saved.write_text(json.dumps(document))
     catalog = workspace.catalog()
     figures = plt.get_fignums()
     with pytest.raises(ValueError, match="Edit 2: expected one match.*found 2"):

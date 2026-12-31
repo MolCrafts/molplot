@@ -83,6 +83,7 @@ export interface Axis {
   readonly tickLabels?: readonly string[];
   readonly format?: string;
   readonly scale?: string;
+  readonly grid?: boolean;
 }
 
 export interface Binding {

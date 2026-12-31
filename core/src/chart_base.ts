@@ -354,6 +354,20 @@ export abstract class VegaChart {
       },
     )) as unknown as EmbedResult;
     this.pinHostLayout();
+    if (spec.hconcat || spec.vconcat || spec.concat) {
+      // Concat has intrinsic child sizes. Preserve the aspect of the entire
+      // canvas (including titles and legends) inside a smaller host.
+      const canvas = this.container.querySelector("canvas");
+      if (canvas) {
+        const scale = Math.min(
+          1,
+          width / canvas.clientWidth,
+          height / canvas.clientHeight,
+        );
+        canvas.style.width = `${canvas.clientWidth * scale}px`;
+        canvas.style.height = `${canvas.clientHeight * scale}px`;
+      }
+    }
     if (this.disposed) {
       result.view.finalize();
       return;

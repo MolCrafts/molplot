@@ -74,7 +74,8 @@
       "ticks": "number[]",
       "tickLabels": "string[]",
       "format": "string",
-      "scale": "string"
+      "scale": "string",
+      "grid": "boolean"
     },
     "binding": {},
     "source": {}

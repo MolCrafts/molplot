@@ -8,16 +8,16 @@ version = "0.1.7"
 description = "Unified scientific charting: scienceplots + a matplotlib-portable Vega-Lite preset"
 readme = "README.md"
 license = "BSD-3-Clause"
-requires-python = ">=3.10"
+requires-python = ">=3.12"
 authors = [{ name = "MolCrafts Team" }]
 keywords = ["matplotlib", "scienceplots", "vega-lite", "charting", "visualization", "science"]
 classifiers = [
     "Development Status :: 3 - Alpha",
     "Intended Audience :: Science/Research",
     "Programming Language :: Python :: 3",
-    "Programming Language :: Python :: 3.10",
-    "Programming Language :: Python :: 3.11",
     "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Programming Language :: Python :: 3.14",
     "Topic :: Scientific/Engineering :: Visualization",
 ]
 dependencies = [
@@ -38,20 +38,17 @@ dev = [
     "hatchling",
     "pytest>=7.0",
     "pytest-cov",
-    # starlette.testclient: plain httpx is deprecated there; httpx2 needs 3.11.
-    "httpx2>=2.18; python_version >= '3.11'",
-    "httpx>=0.27; python_version < '3.11'",
+    # starlette.testclient: plain httpx is deprecated there.
+    "httpx2>=2.18",
 ]
 
 # Docs: Markdown fences live in the MolCrafts theme, not this package.
 # Paper charting remains this package (`import molplot`).
 [dependency-groups]
-# The theme needs Python >= 3.12 while the package supports >= 3.10; the
-# markers keep the group resolvable for every supported Python.
 doc = [
-    "zensical>=0.0.53; python_version >= '3.12'",
-    "molcrafts-zensical-theme>=0.3.0; python_version >= '3.12'",
-    "molcrafts-molplot; python_version >= '3.12'",
+    "zensical>=0.0.53",
+    "molcrafts-zensical-theme>=0.3.0",
+    "molcrafts-molplot",
 ]
 
 [project.urls]

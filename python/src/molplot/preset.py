@@ -69,7 +69,7 @@ def rc_params(name: str = DEFAULT_PRESET, mode: Mode = "light") -> dict[str, Any
     """Build the matplotlib rcParams overlay for a preset/mode.
 
     This is applied *on top of* the scienceplots base styles (see
-    :func:`molplot.style.use`) so the categorical palette, type scale, grid,
+    :func:`matplotlib.style.use`) so the categorical palette, type scale, grid,
     and light/dark colours match the Vega-Lite ``config`` exactly.
     """
     t = resolve(name, mode)

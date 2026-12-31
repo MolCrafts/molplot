@@ -16,6 +16,7 @@ import { Inspector } from "@/components/workbench/Inspector";
 import { LeftRail, type LeftTab } from "@/components/workbench/LeftRail";
 import { PlotToolbar } from "@/components/workbench/PlotToolbar";
 import { useColorMode } from "@/hooks/useColorMode";
+import { useHistoryShortcuts } from "@/hooks/useHistoryShortcuts";
 import { useHostSession } from "@/hooks/useHostSession";
 import type { FigureOperation } from "@/lib/figure-session";
 import type { FigureSelection, WorkbenchObserver } from "@/lib/host";
@@ -79,6 +80,19 @@ export function App({
   }>();
   const setSelectedId = (id: string | null) =>
     setSelection({ figureId: session.figureId, id });
+  const [textEdit, setTextEdit] = useState<{
+    figureId: string | null;
+    id: string;
+    seq: number;
+  }>();
+  const editText = (id: string) => {
+    setSelectedId(id);
+    setTextEdit((previous) => ({
+      figureId: session.figureId,
+      id,
+      seq: (previous?.seq ?? 0) + 1,
+    }));
+  };
   const [leftTab, setLeftTab] = useState<LeftTab>("figures");
   const [copyError, setCopyError] = useState<string | null>(null);
   const [grid, setGrid] = useState(false);
@@ -103,6 +117,11 @@ export function App({
         : null;
 
   const { result, figureId, readonly, applyRequest } = session;
+  const canUndo = !readonly && Boolean(result?.history?.canUndo);
+  const canRedo = !readonly && Boolean(result?.history?.canRedo);
+  const undo = () => session.active?.apply({ type: "undo" });
+  const redo = () => session.active?.apply({ type: "redo" });
+  useHistoryShortcuts({ canUndo, canRedo, onUndo: undo, onRedo: redo });
   const openDataFigure =
     result?.scene.engineId === "vega"
       ? chooseFile
@@ -219,10 +238,10 @@ export function App({
             onOpen={chooseFile}
             onSave={session.save}
             formats={session.active?.transport.formats ?? []}
-            canUndo={!readonly && Boolean(session.result?.history?.canUndo)}
-            canRedo={!readonly && Boolean(session.result?.history?.canRedo)}
-            onRedo={() => session.active?.apply({ type: "redo" })}
-            onUndo={() => session.active?.apply({ type: "undo" })}
+            canUndo={canUndo}
+            canRedo={canRedo}
+            onRedo={redo}
+            onUndo={undo}
             canRestore={
               !readonly &&
               Boolean(session.result?.style && session.result.script)
@@ -232,6 +251,7 @@ export function App({
                 type: "style",
                 source: "script",
                 name: "script",
+                keepEdits: false,
               })
             }
             hasFigure={Boolean(session.result)}
@@ -277,6 +297,12 @@ export function App({
                 onHighlight={setHighlighted}
                 onSelect={setSelectedId}
                 applying={session.status === "applying"}
+                editText={
+                  textEdit?.figureId === session.figureId &&
+                  textEdit.id === selectedId
+                    ? textEdit.seq
+                    : 0
+                }
               />
             )
           ) : session.failures.length ? (
@@ -294,6 +320,7 @@ export function App({
               grid={grid}
               fitRef={fitRef}
               onSelect={setSelectedId}
+              onEditText={editText}
               onApply={session.active.apply}
               applying={session.status === "applying"}
             />

@@ -113,7 +113,7 @@ describe("C5.1 NumberField in-flight edits", () => {
     await view.render(
       <NumberField aria-label="Width" value={1} onChange={onChange} />,
     );
-    const element = view.getByRole<HTMLInputElement>("spinbutton", {
+    const element = view.getByRole<HTMLInputElement>("textbox", {
       name: "Width",
     });
     await input(element, "3");
@@ -123,5 +123,32 @@ describe("C5.1 NumberField in-flight edits", () => {
     expect(element.value).toBe("3");
     await blur(element);
     expect(onChange).toHaveBeenCalledWith(3);
+  });
+
+  it("is a decimal text field, never a browser spinner", async () => {
+    await view.render(
+      <NumberField aria-label="Width" value={1} onChange={rs.fn()} />,
+    );
+    const element = view.getByRole<HTMLInputElement>("textbox", {
+      name: "Width",
+    });
+    expect(element.type).toBe("text");
+    expect(element.inputMode).toBe("decimal");
+    expect(view.queryByRole("spinbutton")).toBeNull();
+  });
+
+  it("shows a placeholder, not a dash, when there is no single value", async () => {
+    const onChange = rs.fn(async (_value: number) => true);
+    await view.render(
+      <NumberField aria-label="Width" value={undefined} onChange={onChange} />,
+    );
+    const element = view.getByRole<HTMLInputElement>("textbox", {
+      name: "Width",
+    });
+    expect(element.value).toBe("");
+    expect(element.placeholder).toBe("Mixed");
+    await input(element, "\u22122");
+    await key(element, "Enter");
+    expect(onChange).toHaveBeenCalledWith(-2);
   });
 });

@@ -21,7 +21,7 @@ mol_project:
   science:
     required: false
   ci:
-    config: .github/workflows/ci.yml
+    config: .github/ci.toml
     local: "npm run check:presets && npm run check:schema && npm run check:biome && npm run typecheck && npm test"
   notes_path: .claude/notes/notes.md
   specs_path: .claude/specs/
@@ -128,7 +128,7 @@ Each package's `dist/` is for publish only.
 
 - **The unified preset is injected as the renderer's native theme, never
   hardcoded.** TS: `vegaConfig(theme)` → Vega-Lite `config`. Python:
-  `rc_params()` layered on the scienceplots base named by
+  `preset.rc_params()` layered on the scienceplots base named by
   `preset.sciencePlotsBase`. Both read from the same tokens.
 
 - **Preserve the npm public API.** `@molcrafts/molplot` is consumed downstream
@@ -157,20 +157,27 @@ Each package's `dist/` is for publish only.
 - `engines/vega/` — VegaEngine (Vega-Lite spec is execution authority).
 
 **Python (`python/src/molplot/`)**
-- `preset.py` — tokens → `rcParams`; `style.py` — `use()` / `style()` compose
-  scienceplots base + overlay, and register the `.mplstyle` files.
+- `__init__.py` — `import molplot as plt` is a `matplotlib.pyplot` drop-in: a
+  name molplot does not define falls through to pyplot, then matplotlib. A
+  molplot name must not shadow a pyplot/matplotlib one with another meaning
+  (`tests/test_pyplot_dropin.py`); only `figure`/`subplots`/`subplot_mosaic`
+  differ, by journal defaults.
+- `preset.py` — tokens → `rcParams`; `styles.py` — registers each preset as a
+  matplotlib style (`molplot`, `molplot-paper`, `-dark`), scienceplots base +
+  overlay, so `molplot.style.use(name)` is matplotlib's own call.
 - `specs.py` — Vega-Lite spec builders (mirror of `specs.ts`, self-contained
   inline data).
 - `render.py` — VL→matplotlib translator (line/scatter/bar/gantt).
-- `charts.py` — one-call `line`/`scatter`/`bar`/`gantt` (spec + render).
+- `charts.py` — one-call `charts.line`/`scatter`/`bar`/`gantt` (spec + render).
 - `convert.py` — optional exact web-parity export via `vl-convert`.
 - `semantic/` — generated editor types + Engine protocol (no matplotlib import).
 - `engines/matplotlib/` — MatplotlibEngine (live Figure is execution authority).
 
 ## Release
 
-Tag `v*` runs `release.yml`: `test.yml` on the tag, the tag checked against
-`core/package.json` and `python/pyproject.toml`, then (MolCrafts only)
+Tag `v*` runs `release.yml`: the tag must be the version in
+`core/package.json` and `python/pyproject.toml`, on `master`, with `test.yml`
+passed there; then (MolCrafts only)
 `release / npm` (OIDC trusted publishing, npm 11, `npm publish -w core
 --provenance`, environment `npm`), `release / pypi` (OIDC, environment
 `pypi`) and `release / github` (the GitHub release). `workflow_dispatch` is a
@@ -181,19 +188,20 @@ integrate on `dev`, release from `master`.
 
 ## CI
 
-`MolCrafts/molcrafts-ci`, every reference pinned to one commit SHA. The
-workflow files are `test.yml` and `release.yml`; `.github/release.toml`
-declares the publishing targets (`npm`, `pypi`, `github-release`). Two test
-tiers (`test / context`, the shared `context.yml`, decides): the *fast* tier
-runs on a feature-branch push to MolCrafts; the *full* tier on every push to a
-fork (so a branch is proven before its pull request), on `dev`/`master`
-pushes to MolCrafts, on pull requests, tags and dispatches. A pull request
-inside a fork is skipped (its push already ran the full tier).
+Install the hooks once per clone (`npm install` does it when `pre-commit` is on
+the `PATH`), and `molci` once per machine:
 
-| workflow | jobs |
-|---|---|
-| `test.yml` | `test / lint` (presets + schema drift, biome, tsc), `test / core` (core + page rstest, Fluent conformance and editor Playwright), `test / python (os, py)` (fast: ubuntu 3.10; full: ubuntu/macos/windows × 3.10/3.12), `test / package`, `test / docs` (`zensical build --strict`; Cloudflare Pages deploys outside Actions), `test / workflows` (`actions/check-workflows`), `test / result` |
-| `release.yml` | `v*` tag: `release / guard` + `test.yml` + `release / build` + `release / {npm,pypi,github}`; `workflow_dispatch` = dry run (no upload) |
+```bash
+uv tool install "molcrafts-ci @ git+https://github.com/MolCrafts/molcrafts-ci@v1"
+uvx pre-commit install
+```
+
+A commit runs Biome on its own files. A push runs every check of
+`.github/ci.toml` that it can break, to the end. GitHub repeats all of them on
+Linux, for a pull request into `master` or from a fork, and on macOS too after
+the merge into `master`. The scheme is described in
+[molcrafts-ci](https://github.com/MolCrafts/molcrafts-ci/blob/dev/docs/ci.md).
+Cloudflare Pages deploys the site.
 
 Branch rules require only `test / result` (the `ci` ruleset on `dev` and the
 default branch); `protect-master` requires a pull request and blocks force

@@ -1,10 +1,9 @@
 name: release
 
-# A v* tag on MolCrafts/molplot: guard (the tag is both package versions) ->
-# test.yml (lint, tests, docs; full tier) -> build -> @molcrafts/molplot to
+# A v* tag on MolCrafts/molplot: guard (the tag is both package
+# versions, on master, and master tested it) -> build -> @molcrafts/molplot to
 # npm and molcrafts-molplot to PyPI (both trusted publishing: release.yml and
-# the `npm` / `pypi` environments) -> the GitHub release. The targets are
-# declared in .github/release.toml. A dispatch is the dry
+# the `npm` / `pypi` environments) -> the GitHub release. A dispatch is the dry
 # run, fork or upstream: everything but the uploads, and no environment.
 on:
   push:
@@ -15,66 +14,55 @@ permissions:
   contents: read
 
 # One group per file, workflow, event and ref; a release is never cancelled.
-# The canonical block: actions/check-workflows.
 concurrency:
   group: release-${{ github.workflow }}-${{ github.event_name }}-${{ github.ref }}
   cancel-in-progress: false
 
 jobs:
-  # Where this run happens, decided once by the shared context workflow; on
-  # a tag it also checks the tag is on master.
-  context:
-    permissions:
-      contents: read
-    name: release
-    uses: MolCrafts/molcrafts-ci/.github/workflows/context.yml@f545bed45f7b6314d81b926fdb7e819f040eeafd
-
+  # On a tag: it is the version, it is on master, and the checks passed there.
   guard:
     name: release / guard
-    needs: context
-    if: github.event_name == 'workflow_dispatch' || needs.context.outputs.upstream == 'true'
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      actions: read
     steps:
-      - uses: actions/checkout@v7
-      - name: The tag is both package versions
-        if: github.event_name == 'push'
+      - uses: actions/checkout@v7.0.1
+        with:
+          fetch-depth: 0
+      - uses: MolCrafts/molcrafts-ci/actions/setup-molci@v1
+      - env:
+          GITHUB_TOKEN: ${{ github.token }}
         run: |
-          core=$(node -p "require('./core/package.json').version")
-          python=$(python3 -c 'import tomllib; print(tomllib.load(open("python/pyproject.toml", "rb"))["project"]["version"])')
-          for version in "$core" "$python"; do
-            [ "$GITHUB_REF_NAME" = "v$version" ] || { echo "::error::tag $GITHUB_REF_NAME is not core $core / python $python"; exit 1; }
-          done
-
-  test:
-    needs: guard
-    uses: ./.github/workflows/test.yml
+          molci release-ready --version-file python/pyproject.toml
+          molci release-ready --version "$(node -p 'require("./core/package.json").version')"
 
   build:
     name: release / build
-    needs: test
+    needs: guard
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v7
-      - uses: MolCrafts/molcrafts-ci/actions/setup-python@f545bed45f7b6314d81b926fdb7e819f040eeafd
+      - uses: actions/checkout@v7.0.1
+      - uses: MolCrafts/molcrafts-ci/actions/setup-python@v1
       - run: uv build python
       - run: uvx twine check --strict python/dist/*
-      - uses: actions/upload-artifact@v7
+      - uses: actions/upload-artifact@v7.0.2
         with:
           name: python-dist
           path: python/dist/
 
   npm:
     name: release / npm
-    needs: [context, build]
-    if: needs.context.outputs.publish == 'true'
+    needs: [build]
+    if: github.event_name == 'push' && github.repository_owner == 'MolCrafts'
     runs-on: ubuntu-latest
     environment: npm
     permissions:
       contents: read
       id-token: write
     steps:
-      - uses: actions/checkout@v7
-      - uses: MolCrafts/molcrafts-ci/actions/setup-node@f545bed45f7b6314d81b926fdb7e819f040eeafd
+      - uses: actions/checkout@v7.0.1
+      - uses: MolCrafts/molcrafts-ci/actions/setup-node@v1
         with:
           registry-url: https://registry.npmjs.org
       # npm 11.5+ is the minimum for OIDC trusted publishing; .nvmrc's Node
@@ -97,23 +85,23 @@ jobs:
 
   pypi:
     name: release / pypi
-    needs: [context, build]
-    if: needs.context.outputs.publish == 'true'
+    needs: [build]
+    if: github.event_name == 'push' && github.repository_owner == 'MolCrafts'
     runs-on: ubuntu-latest
     environment: pypi
     permissions:
       id-token: write
     steps:
-      - uses: actions/download-artifact@v8
+      - uses: actions/download-artifact@v8.0.2
         with:
           name: python-dist
           path: dist/
-      - uses: pypa/gh-action-pypi-publish@release/v1
+      - uses: pypa/gh-action-pypi-publish@v1.14.3
 
   github:
     name: release / github
-    needs: [context, npm, pypi]
-    if: needs.context.outputs.publish == 'true'
+    needs: [npm, pypi]
+    if: github.event_name == 'push' && github.repository_owner == 'MolCrafts'
     runs-on: ubuntu-latest
     permissions:
       contents: write

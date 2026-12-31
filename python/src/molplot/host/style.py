@@ -17,7 +17,7 @@ from matplotlib.colors import to_hex
 from matplotlib.font_manager import font_scalings
 
 from molplot.preset import PRESET_NAMES, PRESETS
-from molplot.style import register_scienceplots
+from molplot.styles import register_scienceplots
 
 SCRIPT_SOURCE = "script"
 CUSTOM_SOURCE = "custom"
@@ -445,9 +445,9 @@ def apply_source(source: str, name: str, rc: dict[str, Any] | None = None) -> No
     if source == SCRIPT_SOURCE:
         return
     if source == "molplot":
-        import molplot
+        import molplot  # registers the presets as styles
 
-        molplot.use(name)
+        plt.style.use(molplot.style_name(name))
         return
     if source == "scienceplots":
         import matplotlib as mpl

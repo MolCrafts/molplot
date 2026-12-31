@@ -196,11 +196,10 @@ uv tool install "molcrafts-ci @ git+https://github.com/MolCrafts/molcrafts-ci@v1
 uvx pre-commit install
 ```
 
-A commit runs Biome on its own files. A push runs the checks of `.github/ci.toml`
-that it affects: `web` and `python`. `master` runs every check on Linux, with the
-browser tests, the packages and the strict build of the manual, then `python` on
-macOS and Windows; a pull request from a fork gets the push checks on Linux. The
-scheme is described in
+A commit runs Biome on its own files. A push runs every check of
+`.github/ci.toml` that it can break, to the end. GitHub repeats all of them on
+Linux, for a pull request into `master` or from a fork, and on macOS too after
+the merge into `master`. The scheme is described in
 [molcrafts-ci](https://github.com/MolCrafts/molcrafts-ci/blob/dev/docs/ci.md).
 Cloudflare Pages deploys the site.
 

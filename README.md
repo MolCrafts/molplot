@@ -92,7 +92,7 @@ MolPlot is at version 0.1 and its interfaces may change between releases.
 | Interface | Package | Install |
 | --- | --- | --- |
 | Web, TypeScript | npm `@molcrafts/molplot` | `npm install @molcrafts/molplot` |
-| Python ≥ 3.10 | PyPI `molcrafts-molplot` | `pip install molcrafts-molplot` |
+| Python ≥ 3.12 | PyPI `molcrafts-molplot` | `pip install molcrafts-molplot` |
 
 The npm package is an ES module. Vega, Vega-Lite and vega-embed are
 dependencies of it and are loaded on the first draw. Importing
@@ -108,7 +108,7 @@ the manual for both interfaces.
 
 ## Building from source
 
-Node.js 22 with npm and Python 3.10 or later are required. `npm install` also
+Node.js 26 with npm and Python 3.12 or later are required. `npm install` also
 installs the repository's Git hooks, so `pre-commit` must be on the `PATH`.
 
 ```bash

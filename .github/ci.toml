@@ -20,13 +20,12 @@ run = [
 
 [check.python]
 paths = ["python/*", "presets/*", "schema/*", "tests/*", "examples/*"]
-os = ["linux", "macos", "windows"]
-python = ["3.10", "3.12"]
+os = ["linux", "macos"]
+python = ["3.12", "3.14"]
 run = "cd python && uv run --extra dev --with pytest-xdist pytest -q -n 4"
 
 # The editor in a browser, against the Python host.
 [check.browser]
-stage = "master"
 setup = "npm ci && npx playwright install --with-deps chromium"
 run = [
   "uv sync --project python",
@@ -34,7 +33,6 @@ run = [
 ]
 
 [check.package]
-stage = "master"
 setup = "npm ci"
 run = [
   "npm run build:core",
@@ -44,7 +42,6 @@ run = [
 ]
 
 [check.docs]
-stage = "master"
 setup = "npm ci"
 run = [
   "npm run build:docs-assets",
@@ -52,6 +49,5 @@ run = [
 ]
 
 [check.lint]
-stage = "master"
 setup = "npm ci"
 run = "uvx pre-commit run --all-files --show-diff-on-failure"

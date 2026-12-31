@@ -24,7 +24,7 @@ project, the web package and how the repository is built.
 pip install molcrafts-molplot
 ```
 
-Python 3.10 or later is required, with Matplotlib ≥ 3.6 and SciencePlots ≥ 2.1.
+Python 3.12 or later is required, with Matplotlib ≥ 3.6 and SciencePlots ≥ 2.1.
 Drawing a specification with the Vega engine instead of Matplotlib, through
 `to_png` and `to_svg`, needs the optional extra:
 
